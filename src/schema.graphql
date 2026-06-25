@@ -1,0 +1,178 @@
+scalar DateTime
+
+enum Role {
+  USER
+  ADMIN
+}
+
+# ---------------------------------------------------------------------------
+# Authorization
+#
+# Role-gating is declarative via @auth. Minimum-role semantics: ADMIN >= USER,
+# so @auth(requires: USER) means "authenticated" and @auth(requires: ADMIN)
+# means "admin only". The directive throws a GraphQLError before the field
+# resolver runs (it does not return data), tagged with a machine-readable
+# extensions.code of UNAUTHENTICATED or FORBIDDEN.
+#
+# We deliberately do NOT set extensions.http.status — HTTP stays 200 and clients
+# branch on extensions.code, which is the idiomatic GraphQL contract. (Yoga
+# still returns 400 on its own for malformed/invalid queries.)
+#
+# Token handling is split by cause: a *missing* token is a valid anonymous
+# request (currentUser = null; `me` returns null, @auth fields reject with
+# UNAUTHENTICATED), whereas a *present-but-invalid/expired* token is thrown as
+# UNAUTHENTICATED at context creation so clients can re-authenticate instead of
+# silently appearing logged out. `me` is therefore deliberately nullable and
+# un-gated.
+# ---------------------------------------------------------------------------
+directive @auth(requires: Role!) on FIELD_DEFINITION | OBJECT
+
+# ---------------------------------------------------------------------------
+# Errors as data
+#
+# Mutations never throw GraphQLErrors for expected/business failures. Instead
+# each mutation returns a union of its success type and the specific errors it
+# can produce. Every error implements `Error`, so a client can always select
+# `... on Error { message code }` without knowing the concrete type.
+#
+# `code` is a stable, machine-readable discriminator; `message` is human text.
+# (Authorization failures are the exception: they are thrown by @auth, not
+# modelled here, because a generic directive can't know each field's variants.)
+# ---------------------------------------------------------------------------
+interface Error {
+  message: String!
+  code: String!
+}
+
+type ValidationError implements Error {
+  message: String!
+  code: String!
+  "The input field that failed validation, e.g. \"email\"."
+  field: String!
+}
+
+type EmailAlreadyExistsError implements Error {
+  message: String!
+  code: String!
+  email: String!
+}
+
+type UserNotFoundError implements Error {
+  message: String!
+  code: String!
+  id: ID!
+}
+
+type InvalidCredentialsError implements Error {
+  message: String!
+  code: String!
+}
+
+"No user may delete their own account."
+type CannotDeleteSelfError implements Error {
+  message: String!
+  code: String!
+}
+
+"""A registered user. `password` is write-only and never exposed in output."""
+type User {
+  id: ID!
+  name: String!
+  email: String!
+  role: Role!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"""Returned on login/registration; carries the bearer access token."""
+type AuthPayload {
+  user: User!
+  accessToken: String!
+}
+
+type DeleteUserSuccess {
+  "The user that was deleted (a snapshot; the row no longer exists)."
+  deletedUser: User!
+}
+
+# --- Result unions (success | typed errors) --------------------------------
+
+union RegisterResult =
+    AuthPayload
+  | EmailAlreadyExistsError
+  | ValidationError
+
+union LoginResult =
+    AuthPayload
+  | InvalidCredentialsError
+
+"""
+Self-update can't be forbidden (you may always edit yourself) or not-found
+(you're authenticated, so you exist).
+"""
+union UpdateMeResult =
+    User
+  | EmailAlreadyExistsError
+  | ValidationError
+
+"Forbidden is thrown by @auth, so it isn't a variant here."
+union UpdateUserResult =
+    User
+  | UserNotFoundError
+  | EmailAlreadyExistsError
+  | ValidationError
+
+"Forbidden is thrown by @auth; only the admin-vs-target rules remain as data."
+union DeleteUserResult =
+    DeleteUserSuccess
+  | UserNotFoundError
+  | CannotDeleteSelfError
+
+# ---------------------------------------------------------------------------
+
+type Query {
+  "The currently authenticated user, or null if the request is anonymous."
+  me: User
+  "Fetch a single user by id."
+  user(id: ID!): User @auth(requires: ADMIN)
+  "List all users."
+  users: [User!]! @auth(requires: ADMIN)
+}
+
+input CreateUserInput {
+  name: String!
+  email: String!
+  password: String!
+  role: Role
+}
+
+"""
+Self-update input. Deliberately omits `role` — a USER cannot change their own
+role; it isn't even expressible in the schema.
+"""
+input UpdateMeInput {
+  name: String
+  email: String
+  password: String
+}
+
+"Unlike `UpdateMeInput`, this includes `role`."
+input UpdateUserInput {
+  name: String
+  email: String
+  password: String
+  role: Role
+}
+
+type Mutation {
+  "Register a new user and receive an access token."
+  register(input: CreateUserInput!): RegisterResult!
+  "Authenticate with email + password."
+  login(email: String!, password: String!): LoginResult!
+  "Update your own details."
+  updateMe(input: UpdateMeInput!): UpdateMeResult! @auth(requires: USER)
+  "Update any user's details and role."
+  updateUser(id: ID!, input: UpdateUserInput!): UpdateUserResult! @auth(requires: ADMIN)
+  "Delete a user. No user may delete themselves."
+  deleteUser(id: ID!): DeleteUserResult! @auth(requires: ADMIN)
+}
