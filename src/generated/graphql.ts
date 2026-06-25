@@ -1,6 +1,8 @@
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
+import type { UserRow } from '../db/schema';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
+export type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
 export type RequireFields<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> };
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
@@ -252,26 +254,26 @@ export type DirectiveResolverFn<TResult = Record<PropertyKey, never>, TParent = 
 export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = ResolversObject<{
   DeleteUserResult:
     | ( CannotDeleteSelfError )
-    | ( DeleteUserSuccess )
+    | ( Omit<DeleteUserSuccess, 'deletedUser'> & { deletedUser: _RefType['User'] } )
     | ( UserNotFoundError )
   ;
   LoginResult:
-    | ( AuthPayload )
+    | ( Omit<AuthPayload, 'user'> & { user: _RefType['User'] } )
     | ( InvalidCredentialsError )
   ;
   RegisterResult:
-    | ( AuthPayload )
+    | ( Omit<AuthPayload, 'user'> & { user: _RefType['User'] } )
     | ( EmailAlreadyExistsError )
     | ( ValidationError )
   ;
   UpdateMeResult:
     | ( EmailAlreadyExistsError )
-    | ( User )
+    | ( UserRow )
     | ( ValidationError )
   ;
   UpdateUserResult:
     | ( EmailAlreadyExistsError )
-    | ( User )
+    | ( UserRow )
     | ( UserNotFoundError )
     | ( ValidationError )
   ;
@@ -290,13 +292,13 @@ export type ResolversInterfaceTypes<_RefType extends Record<string, unknown>> = 
 
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = ResolversObject<{
-  AuthPayload: ResolverTypeWrapper<AuthPayload>;
+  AuthPayload: ResolverTypeWrapper<Omit<AuthPayload, 'user'> & { user: ResolversTypes['User'] }>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   CannotDeleteSelfError: ResolverTypeWrapper<CannotDeleteSelfError>;
   CreateUserInput: CreateUserInput;
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
   DeleteUserResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['DeleteUserResult']>;
-  DeleteUserSuccess: ResolverTypeWrapper<DeleteUserSuccess>;
+  DeleteUserSuccess: ResolverTypeWrapper<Omit<DeleteUserSuccess, 'deletedUser'> & { deletedUser: ResolversTypes['User'] }>;
   EmailAlreadyExistsError: ResolverTypeWrapper<EmailAlreadyExistsError>;
   Error: ResolverTypeWrapper<ResolversInterfaceTypes<ResolversTypes>['Error']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
@@ -311,20 +313,20 @@ export type ResolversTypes = ResolversObject<{
   UpdateMeResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateMeResult']>;
   UpdateUserInput: UpdateUserInput;
   UpdateUserResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateUserResult']>;
-  User: ResolverTypeWrapper<User>;
+  User: ResolverTypeWrapper<UserRow>;
   UserNotFoundError: ResolverTypeWrapper<UserNotFoundError>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
 }>;
 
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = ResolversObject<{
-  AuthPayload: AuthPayload;
+  AuthPayload: Omit<AuthPayload, 'user'> & { user: ResolversParentTypes['User'] };
   Boolean: Scalars['Boolean']['output'];
   CannotDeleteSelfError: CannotDeleteSelfError;
   CreateUserInput: CreateUserInput;
   DateTime: Scalars['DateTime']['output'];
   DeleteUserResult: ResolversUnionTypes<ResolversParentTypes>['DeleteUserResult'];
-  DeleteUserSuccess: DeleteUserSuccess;
+  DeleteUserSuccess: Omit<DeleteUserSuccess, 'deletedUser'> & { deletedUser: ResolversParentTypes['User'] };
   EmailAlreadyExistsError: EmailAlreadyExistsError;
   Error: ResolversInterfaceTypes<ResolversParentTypes>['Error'];
   ID: Scalars['ID']['output'];
@@ -338,7 +340,7 @@ export type ResolversParentTypes = ResolversObject<{
   UpdateMeResult: ResolversUnionTypes<ResolversParentTypes>['UpdateMeResult'];
   UpdateUserInput: UpdateUserInput;
   UpdateUserResult: ResolversUnionTypes<ResolversParentTypes>['UpdateUserResult'];
-  User: User;
+  User: UserRow;
   UserNotFoundError: UserNotFoundError;
   ValidationError: ValidationError;
 }>;

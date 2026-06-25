@@ -1,0 +1,23 @@
+import { pgEnum, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+
+/** Mirrors the GraphQL `Role` enum. */
+export const roleEnum = pgEnum("role", ["USER", "ADMIN"]);
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  /** Argon2id hash — never the plaintext. Write-only at the GraphQL layer. */
+  password: varchar("password", { length: 255 }).notNull(),
+  role: roleEnum("role").notNull().default("USER"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+/** The persisted shape (includes `password`). Used as the codegen `User` mapper. */
+export type UserRow = typeof users.$inferSelect;
+/** The insert shape (id/timestamps optional — defaulted by the DB). */
+export type NewUserRow = typeof users.$inferInsert;

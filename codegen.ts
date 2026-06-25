@@ -12,11 +12,12 @@ const config: CodegenConfig = {
         useTypeImports: true,
         // Avoids `any` for unresolved index signatures.
         useIndexSignature: true,
-        // Context type will be wired here once it exists, e.g.
-        //   contextType: "./context#Context"
-        // Mappers will map GraphQL types -> Drizzle row types once the DB
-        // layer lands, so resolver `parent` args are the persisted shape, e.g.
-        //   mappers: { User: "./db/schema#UserRow" }
+        // Resolver `parent` for User is the persisted Drizzle row (incl.
+        // password), not the GraphQL output shape. Path is relative to the
+        // generated file (src/generated/graphql.ts).
+        mappers: { User: "../db/schema#UserRow" },
+        // contextType will be wired here once the context module lands, e.g.
+        //   contextType: "../context#Context"
       },
     },
   },
