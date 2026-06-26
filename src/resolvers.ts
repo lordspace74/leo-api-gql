@@ -5,7 +5,7 @@ import { signAccessToken } from './auth/token'
 import type { Context } from './context'
 import type { UserRow } from './db/schema'
 import type { Resolvers } from './generated/graphql'
-import { DateTimeScalar, UUIDScalar } from './scalars'
+import { DateTimeScalar } from './scalars'
 import { decodeCursor, encodeCursor } from './users/cursor'
 import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from './users/validation'
 
@@ -80,7 +80,6 @@ function requireUser(ctx: Context): UserRow {
 
 export const resolvers: Resolvers = {
   DateTime: DateTimeScalar,
-  UUID: UUIDScalar,
 
   Query: {
     me: (_parent, _args, ctx) => ctx.currentUser,

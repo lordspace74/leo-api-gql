@@ -6,8 +6,8 @@ const config: CodegenConfig = {
     './src/generated/graphql.ts': {
       plugins: ['typescript', 'typescript-resolvers'],
       config: {
-        // DateTime resolves to `Date`; UUID is a branded-free string.
-        scalars: { DateTime: 'Date', UUID: 'string' },
+        // Resolvers produce/consume `Date` for the DateTime scalar.
+        scalars: { DateTime: 'Date' },
         // tsconfig uses verbatimModuleSyntax -> emit `import type`.
         useTypeImports: true,
         // Avoids `any` for unresolved index signatures.

@@ -13,7 +13,7 @@ describe('queries: role gating', () => {
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
     }
   }`
-  const USER = `query($id: UUID!) { user(id: $id) { id email } }`
+  const USER = `query($id: ID!) { user(id: $id) { id email } }`
 
   test('users: anonymous -> UNAUTHENTICATED', async () => {
     const r = await exec(USERS)
@@ -52,10 +52,11 @@ describe('queries: role gating', () => {
     expect(r.data.user).toBeNull()
   })
 
-  test('user(id): malformed UUID -> BAD_USER_INPUT (rejected before the DB)', async () => {
+  test('user(id): malformed id -> null, not a DB error', async () => {
     const admin = await seedUser({ role: 'ADMIN' })
     const r = await exec(USER, { as: admin, variables: { id: 'not-a-uuid' } })
-    expect(r.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(r.errors).toBeUndefined()
+    expect(r.data.user).toBeNull()
   })
 })
 
@@ -156,7 +157,7 @@ describe('updateMe', () => {
 describe('updateUser (admin)', () => {
   beforeEach(resetDb)
 
-  const UPDATE_USER = `mutation($id: UUID!, $i: UpdateUserInput!) {
+  const UPDATE_USER = `mutation($id: ID!, $i: UpdateUserInput!) {
     updateUser(id: $id, input: $i) {
       __typename
       ... on User { role email }
@@ -194,7 +195,7 @@ describe('updateUser (admin)', () => {
 describe('deleteUser (admin)', () => {
   beforeEach(resetDb)
 
-  const DELETE = `mutation($id: UUID!) {
+  const DELETE = `mutation($id: ID!) {
     deleteUser(id: $id) {
       __typename
       ... on DeleteUserSuccess { deletedUser { id email } }
@@ -220,6 +221,13 @@ describe('deleteUser (admin)', () => {
   test('unknown id -> UserNotFoundError', async () => {
     const admin = await seedUser({ role: 'ADMIN' })
     const r = await exec(DELETE, { as: admin, variables: { id: ZERO_UUID } })
+    expect(r.data.deleteUser.__typename).toBe('UserNotFoundError')
+  })
+
+  test('malformed id -> UserNotFoundError, not a DB error', async () => {
+    const admin = await seedUser({ role: 'ADMIN' })
+    const r = await exec(DELETE, { as: admin, variables: { id: 'not-a-uuid' } })
+    expect(r.errors).toBeUndefined()
     expect(r.data.deleteUser.__typename).toBe('UserNotFoundError')
   })
 

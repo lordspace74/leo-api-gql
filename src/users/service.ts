@@ -18,6 +18,8 @@ export interface UpdateUserData {
   role?: Role
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 /**
  * Persistence + hashing for users. Holds no authorization or validation logic —
  * resolvers own those and map failures to the GraphQL error unions.
@@ -31,6 +33,9 @@ export class UserService {
   }
 
   findById(id: string): Promise<UserRow | undefined> {
+    // A non-UUID id can't match any row; short-circuit so a malformed `ID`
+    // argument degrades to "not found" instead of raising a Postgres error.
+    if (!UUID_RE.test(id)) return Promise.resolve(undefined)
     return this.db.query.users.findFirst({ where: eq(users.id, id) })
   }
 
