@@ -4,6 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "dev": "bun --watch index.ts",
+    "start": "bun index.ts",
     "codegen": "graphql-codegen --config codegen.ts",
     "codegen:watch": "graphql-codegen --config codegen.ts --watch",
     "format": "biome format --write .",
@@ -32,6 +34,7 @@
     "graphql": "^16",
     "graphql-yoga": "^5.21.2",
     "jose": "^6.2.3",
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.9",
+    "zod": "^4.4.3"
   }
 }

@@ -3,11 +3,15 @@ import { GraphQLError } from "graphql";
 import { verifyAccessToken } from "./auth/token";
 import { db } from "./db/client";
 import { type UserRow, users } from "./db/schema";
+import { UserService } from "./users/service";
+
+const userService = new UserService(db);
 
 export interface Context {
   db: typeof db;
   /** The authenticated user, or null for anonymous requests. */
   currentUser: UserRow | null;
+  userService: UserService;
 }
 
 function unauthenticated(): GraphQLError {
@@ -33,7 +37,7 @@ function getBearerToken(request: Request): string | null {
 export async function createContext({ request }: { request: Request }): Promise<Context> {
   const token = getBearerToken(request);
   if (!token) {
-    return { db, currentUser: null };
+    return { db, currentUser: null, userService };
   }
 
   let userId: string;
@@ -48,5 +52,5 @@ export async function createContext({ request }: { request: Request }): Promise<
     throw unauthenticated();
   }
 
-  return { db, currentUser };
+  return { db, currentUser, userService };
 }
