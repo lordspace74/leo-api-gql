@@ -27,6 +27,15 @@ describe('UserService', () => {
     expect(user.role).toBe('ADMIN')
   })
 
+  test('create normalizes email (trim + lowercase)', async () => {
+    const user = await service.create({
+      name: 'A',
+      email: '  Mixed@CASE.com ',
+      password: 'password1',
+    })
+    expect(user.email).toBe('mixed@case.com')
+  })
+
   test('findById / findByEmail return the row or undefined', async () => {
     const created = await service.create({
       name: 'A',

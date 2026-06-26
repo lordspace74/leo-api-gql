@@ -25,12 +25,19 @@ export interface UpdateUserData {
 export class UserService {
   constructor(private readonly db: DB) {}
 
+  /** Canonical email form so uniqueness/lookup are case- and space-insensitive. */
+  static normalizeEmail(email: string): string {
+    return email.trim().toLowerCase()
+  }
+
   findById(id: string): Promise<UserRow | undefined> {
     return this.db.query.users.findFirst({ where: eq(users.id, id) })
   }
 
   findByEmail(email: string): Promise<UserRow | undefined> {
-    return this.db.query.users.findFirst({ where: eq(users.email, email) })
+    return this.db.query.users.findFirst({
+      where: eq(users.email, UserService.normalizeEmail(email)),
+    })
   }
 
   findAll(): Promise<UserRow[]> {
@@ -70,7 +77,7 @@ export class UserService {
   /** True if a different user already uses this email. */
   async isEmailTakenByOther(email: string, exceptId: string): Promise<boolean> {
     const row = await this.db.query.users.findFirst({
-      where: and(eq(users.email, email), ne(users.id, exceptId)),
+      where: and(eq(users.email, UserService.normalizeEmail(email)), ne(users.id, exceptId)),
     })
     return row !== undefined
   }
@@ -78,7 +85,11 @@ export class UserService {
   async create(data: CreateUserData): Promise<UserRow> {
     const [row] = await this.db
       .insert(users)
-      .values({ ...data, password: await hashPassword(data.password) })
+      .values({
+        ...data,
+        email: UserService.normalizeEmail(data.email),
+        password: await hashPassword(data.password),
+      })
       .returning()
     if (!row) throw new Error('Failed to create user')
     return row
@@ -86,6 +97,9 @@ export class UserService {
 
   async update(id: string, data: UpdateUserData): Promise<UserRow> {
     const values: UpdateUserData = { ...data }
+    if (data.email !== undefined) {
+      values.email = UserService.normalizeEmail(data.email)
+    }
     if (data.password !== undefined) {
       values.password = await hashPassword(data.password)
     }

@@ -59,6 +59,16 @@ describe('register', () => {
     expect(r.data.register.__typename).toBe('ValidationError')
     expect(r.data.register.field).toBeTruthy()
   })
+
+  test('treats emails case-insensitively -> EmailAlreadyExistsError', async () => {
+    await exec(REGISTER, {
+      variables: { i: { name: 'A', email: 'Alice@Example.com', password: 'password1' } },
+    })
+    const dup = await exec(REGISTER, {
+      variables: { i: { name: 'B', email: 'alice@example.com', password: 'password1' } },
+    })
+    expect(dup.data.register.__typename).toBe('EmailAlreadyExistsError')
+  })
 })
 
 describe('login', () => {
@@ -79,6 +89,12 @@ describe('login', () => {
   test('unknown email -> InvalidCredentialsError (no user enumeration)', async () => {
     const r = await exec(LOGIN, { variables: { e: 'ghost@example.com', p: 'whatever' } })
     expect(r.data.login.__typename).toBe('InvalidCredentialsError')
+  })
+
+  test('is case-insensitive on email', async () => {
+    await seedUser({ email: 'bob@example.com', password: 'password1' })
+    const r = await exec(LOGIN, { variables: { e: 'BOB@Example.com', p: 'password1' } })
+    expect(r.data.login.__typename).toBe('AuthPayload')
   })
 })
 
