@@ -2,7 +2,7 @@ import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { hashPassword } from '../auth/password'
 import type { DB } from '../db/client'
 import { type Role, type UserRow, users } from '../db/schema'
-import type { UserCursor } from './cursor'
+import type { Cursor } from '../pagination/cursor'
 
 export interface CreateUserData {
   name: string
@@ -56,7 +56,7 @@ export class UserService {
    */
   async findPage(params: {
     limit: number
-    after?: UserCursor
+    after?: Cursor
   }): Promise<{ rows: UserRow[]; hasNextPage: boolean }> {
     const { limit, after } = params
     const rows = await this.db
