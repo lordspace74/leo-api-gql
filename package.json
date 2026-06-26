@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "bun --watch index.ts",
     "start": "bun index.ts",
+    "test": "DATABASE_URL=postgres://localhost:5432/leo_api_gql_test bun test",
+    "db:migrate:test": "DATABASE_URL=postgres://localhost:5432/leo_api_gql_test drizzle-kit migrate",
     "codegen": "graphql-codegen --config codegen.ts",
     "codegen:watch": "graphql-codegen --config codegen.ts --watch",
     "format": "biome format --write .",
