@@ -1,0 +1,4 @@
+#!/bin/sh
+# Block the commit if Biome finds formatting/lint problems in staged files.
+# Run `bun run check` to auto-fix, then re-stage.
+exec bunx @biomejs/biome check --staged --no-errors-on-unmatched
