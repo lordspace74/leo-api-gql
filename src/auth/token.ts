@@ -1,19 +1,19 @@
-import { jwtVerify, SignJWT } from "jose";
-import type { Role } from "../db/schema";
+import { jwtVerify, SignJWT } from 'jose'
+import type { Role } from '../db/schema'
 
-const secretValue = process.env.JWT_SECRET;
+const secretValue = process.env.JWT_SECRET
 if (!secretValue) {
-  throw new Error("JWT_SECRET is not set — see .env.example");
+  throw new Error('JWT_SECRET is not set — see .env.example')
 }
-const secret = new TextEncoder().encode(secretValue);
+const secret = new TextEncoder().encode(secretValue)
 
-const ALG = "HS256";
-const EXPIRES_IN = "7d";
+const ALG = 'HS256'
+const EXPIRES_IN = '7d'
 
 export interface AccessTokenClaims {
   /** Subject — the user id. */
-  sub: string;
-  role: Role;
+  sub: string
+  role: Role
 }
 
 /** Sign a stateless access token for a user. */
@@ -23,14 +23,14 @@ export function signAccessToken(user: { id: string; role: Role }): Promise<strin
     .setSubject(user.id)
     .setIssuedAt()
     .setExpirationTime(EXPIRES_IN)
-    .sign(secret);
+    .sign(secret)
 }
 
 /** Verify a token and return its claims. Throws if invalid or expired. */
 export async function verifyAccessToken(token: string): Promise<AccessTokenClaims> {
-  const { payload } = await jwtVerify(token, secret, { algorithms: [ALG] });
+  const { payload } = await jwtVerify(token, secret, { algorithms: [ALG] })
   if (!payload.sub) {
-    throw new Error("Token missing subject");
+    throw new Error('Token missing subject')
   }
-  return { sub: payload.sub, role: payload.role as Role };
+  return { sub: payload.sub, role: payload.role as Role }
 }

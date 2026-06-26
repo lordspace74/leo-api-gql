@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import { signAccessToken } from "../src/auth/token";
-import { createContext } from "../src/context";
-import { exec, resetDb, seedUser } from "./helpers";
+import { beforeEach, describe, expect, test } from 'bun:test'
+import { signAccessToken } from '../src/auth/token'
+import { createContext } from '../src/context'
+import { exec, resetDb, seedUser } from './helpers'
 
 const REGISTER = `mutation($i: CreateUserInput!) {
   register(input: $i) {
@@ -10,131 +10,131 @@ const REGISTER = `mutation($i: CreateUserInput!) {
     ... on EmailAlreadyExistsError { email }
     ... on ValidationError { field }
   }
-}`;
+}`
 
 const LOGIN = `mutation($e: String!, $p: String!) {
   login(email: $e, password: $p) {
     __typename
     ... on AuthPayload { accessToken }
   }
-}`;
+}`
 
-const ME = `{ me { id email } }`;
+const ME = `{ me { id email } }`
 
-describe("register", () => {
-  beforeEach(resetDb);
+describe('register', () => {
+  beforeEach(resetDb)
 
-  test("creates a user, returns a token, and defaults to USER", async () => {
+  test('creates a user, returns a token, and defaults to USER', async () => {
     const r = await exec(REGISTER, {
-      variables: { i: { name: "Alice", email: "alice@example.com", password: "password1" } },
-    });
-    expect(r.errors).toBeUndefined();
-    expect(r.data.register.__typename).toBe("AuthPayload");
-    expect(r.data.register.user.role).toBe("USER");
-    expect(typeof r.data.register.accessToken).toBe("string");
-  });
+      variables: { i: { name: 'Alice', email: 'alice@example.com', password: 'password1' } },
+    })
+    expect(r.errors).toBeUndefined()
+    expect(r.data.register.__typename).toBe('AuthPayload')
+    expect(r.data.register.user.role).toBe('USER')
+    expect(typeof r.data.register.accessToken).toBe('string')
+  })
 
-  test("honours an explicit ADMIN role", async () => {
+  test('honours an explicit ADMIN role', async () => {
     const r = await exec(REGISTER, {
       variables: {
-        i: { name: "Root", email: "root@example.com", password: "password1", role: "ADMIN" },
+        i: { name: 'Root', email: 'root@example.com', password: 'password1', role: 'ADMIN' },
       },
-    });
-    expect(r.data.register.user.role).toBe("ADMIN");
-  });
+    })
+    expect(r.data.register.user.role).toBe('ADMIN')
+  })
 
-  test("rejects a duplicate email -> EmailAlreadyExistsError", async () => {
-    await seedUser({ email: "dupe@example.com" });
+  test('rejects a duplicate email -> EmailAlreadyExistsError', async () => {
+    await seedUser({ email: 'dupe@example.com' })
     const r = await exec(REGISTER, {
-      variables: { i: { name: "X", email: "dupe@example.com", password: "password1" } },
-    });
-    expect(r.data.register.__typename).toBe("EmailAlreadyExistsError");
-    expect(r.data.register.email).toBe("dupe@example.com");
-  });
+      variables: { i: { name: 'X', email: 'dupe@example.com', password: 'password1' } },
+    })
+    expect(r.data.register.__typename).toBe('EmailAlreadyExistsError')
+    expect(r.data.register.email).toBe('dupe@example.com')
+  })
 
-  test("rejects invalid input -> ValidationError with a field", async () => {
+  test('rejects invalid input -> ValidationError with a field', async () => {
     const r = await exec(REGISTER, {
-      variables: { i: { name: "X", email: "not-an-email", password: "short" } },
-    });
-    expect(r.data.register.__typename).toBe("ValidationError");
-    expect(r.data.register.field).toBeTruthy();
-  });
-});
+      variables: { i: { name: 'X', email: 'not-an-email', password: 'short' } },
+    })
+    expect(r.data.register.__typename).toBe('ValidationError')
+    expect(r.data.register.field).toBeTruthy()
+  })
+})
 
-describe("login", () => {
-  beforeEach(resetDb);
+describe('login', () => {
+  beforeEach(resetDb)
 
-  test("succeeds with correct credentials", async () => {
-    await seedUser({ email: "bob@example.com", password: "password1" });
-    const r = await exec(LOGIN, { variables: { e: "bob@example.com", p: "password1" } });
-    expect(r.data.login.__typename).toBe("AuthPayload");
-  });
+  test('succeeds with correct credentials', async () => {
+    await seedUser({ email: 'bob@example.com', password: 'password1' })
+    const r = await exec(LOGIN, { variables: { e: 'bob@example.com', p: 'password1' } })
+    expect(r.data.login.__typename).toBe('AuthPayload')
+  })
 
-  test("wrong password -> InvalidCredentialsError", async () => {
-    await seedUser({ email: "bob@example.com", password: "password1" });
-    const r = await exec(LOGIN, { variables: { e: "bob@example.com", p: "wrong" } });
-    expect(r.data.login.__typename).toBe("InvalidCredentialsError");
-  });
+  test('wrong password -> InvalidCredentialsError', async () => {
+    await seedUser({ email: 'bob@example.com', password: 'password1' })
+    const r = await exec(LOGIN, { variables: { e: 'bob@example.com', p: 'wrong' } })
+    expect(r.data.login.__typename).toBe('InvalidCredentialsError')
+  })
 
-  test("unknown email -> InvalidCredentialsError (no user enumeration)", async () => {
-    const r = await exec(LOGIN, { variables: { e: "ghost@example.com", p: "whatever" } });
-    expect(r.data.login.__typename).toBe("InvalidCredentialsError");
-  });
-});
+  test('unknown email -> InvalidCredentialsError (no user enumeration)', async () => {
+    const r = await exec(LOGIN, { variables: { e: 'ghost@example.com', p: 'whatever' } })
+    expect(r.data.login.__typename).toBe('InvalidCredentialsError')
+  })
+})
 
-describe("me + context auth", () => {
-  beforeEach(resetDb);
+describe('me + context auth', () => {
+  beforeEach(resetDb)
 
-  test("anonymous -> me is null with no error", async () => {
-    const r = await exec(ME);
-    expect(r.errors).toBeUndefined();
-    expect(r.data.me).toBeNull();
-  });
+  test('anonymous -> me is null with no error', async () => {
+    const r = await exec(ME)
+    expect(r.errors).toBeUndefined()
+    expect(r.data.me).toBeNull()
+  })
 
-  test("authenticated -> returns own record", async () => {
-    const u = await seedUser({ email: "me@example.com" });
-    const r = await exec(ME, { as: u });
-    expect(r.data.me.email).toBe("me@example.com");
-  });
+  test('authenticated -> returns own record', async () => {
+    const u = await seedUser({ email: 'me@example.com' })
+    const r = await exec(ME, { as: u })
+    expect(r.data.me.email).toBe('me@example.com')
+  })
 
-  test("createContext: missing token -> anonymous", async () => {
-    const ctx = await createContext({ request: new Request("http://test") });
-    expect(ctx.currentUser).toBeNull();
-  });
+  test('createContext: missing token -> anonymous', async () => {
+    const ctx = await createContext({ request: new Request('http://test') })
+    expect(ctx.currentUser).toBeNull()
+  })
 
-  test("createContext: valid token -> loads the user", async () => {
-    const u = await seedUser({ email: "tok@example.com" });
-    const token = await signAccessToken(u);
+  test('createContext: valid token -> loads the user', async () => {
+    const u = await seedUser({ email: 'tok@example.com' })
+    const token = await signAccessToken(u)
     const ctx = await createContext({
-      request: new Request("http://test", { headers: { authorization: `Bearer ${token}` } }),
-    });
-    expect(ctx.currentUser?.email).toBe("tok@example.com");
-  });
+      request: new Request('http://test', { headers: { authorization: `Bearer ${token}` } }),
+    })
+    expect(ctx.currentUser?.email).toBe('tok@example.com')
+  })
 
-  test("createContext: invalid token -> throws UNAUTHENTICATED", async () => {
-    let code: unknown;
+  test('createContext: invalid token -> throws UNAUTHENTICATED', async () => {
+    let code: unknown
     try {
       await createContext({
-        request: new Request("http://test", { headers: { authorization: "Bearer garbage" } }),
-      });
+        request: new Request('http://test', { headers: { authorization: 'Bearer garbage' } }),
+      })
     } catch (error) {
-      code = (error as { extensions?: { code?: string } }).extensions?.code;
+      code = (error as { extensions?: { code?: string } }).extensions?.code
     }
-    expect(code).toBe("UNAUTHENTICATED");
-  });
+    expect(code).toBe('UNAUTHENTICATED')
+  })
 
-  test("createContext: valid token but deleted user -> throws UNAUTHENTICATED", async () => {
-    const u = await seedUser({ email: "gone@example.com" });
-    const token = await signAccessToken(u);
-    await resetDb(); // delete the user the token refers to
-    let code: unknown;
+  test('createContext: valid token but deleted user -> throws UNAUTHENTICATED', async () => {
+    const u = await seedUser({ email: 'gone@example.com' })
+    const token = await signAccessToken(u)
+    await resetDb() // delete the user the token refers to
+    let code: unknown
     try {
       await createContext({
-        request: new Request("http://test", { headers: { authorization: `Bearer ${token}` } }),
-      });
+        request: new Request('http://test', { headers: { authorization: `Bearer ${token}` } }),
+      })
     } catch (error) {
-      code = (error as { extensions?: { code?: string } }).extensions?.code;
+      code = (error as { extensions?: { code?: string } }).extensions?.code
     }
-    expect(code).toBe("UNAUTHENTICATED");
-  });
-});
+    expect(code).toBe('UNAUTHENTICATED')
+  })
+})

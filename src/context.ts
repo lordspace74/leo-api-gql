@@ -1,31 +1,31 @@
-import { eq } from "drizzle-orm";
-import { GraphQLError } from "graphql";
-import { verifyAccessToken } from "./auth/token";
-import { db } from "./db/client";
-import { type UserRow, users } from "./db/schema";
-import { UserService } from "./users/service";
+import { eq } from 'drizzle-orm'
+import { GraphQLError } from 'graphql'
+import { verifyAccessToken } from './auth/token'
+import { db } from './db/client'
+import { type UserRow, users } from './db/schema'
+import { UserService } from './users/service'
 
-const userService = new UserService(db);
+const userService = new UserService(db)
 
 export interface Context {
-  db: typeof db;
+  db: typeof db
   /** The authenticated user, or null for anonymous requests. */
-  currentUser: UserRow | null;
-  userService: UserService;
+  currentUser: UserRow | null
+  userService: UserService
 }
 
 function unauthenticated(): GraphQLError {
-  return new GraphQLError("Invalid or expired access token", {
-    extensions: { code: "UNAUTHENTICATED" },
-  });
+  return new GraphQLError('Invalid or expired access token', {
+    extensions: { code: 'UNAUTHENTICATED' },
+  })
 }
 
 function getBearerToken(request: Request): string | null {
-  const header = request.headers.get("authorization");
-  if (!header) return null;
-  const [scheme, token] = header.split(" ");
-  if (scheme?.toLowerCase() !== "bearer" || !token) return null;
-  return token;
+  const header = request.headers.get('authorization')
+  if (!header) return null
+  const [scheme, token] = header.split(' ')
+  if (scheme?.toLowerCase() !== 'bearer' || !token) return null
+  return token
 }
 
 /**
@@ -35,22 +35,22 @@ function getBearerToken(request: Request): string | null {
  *  - valid but user gone   -> throw UNAUTHENTICATED
  */
 export async function createContext({ request }: { request: Request }): Promise<Context> {
-  const token = getBearerToken(request);
+  const token = getBearerToken(request)
   if (!token) {
-    return { db, currentUser: null, userService };
+    return { db, currentUser: null, userService }
   }
 
-  let userId: string;
+  let userId: string
   try {
-    ({ sub: userId } = await verifyAccessToken(token));
+    ;({ sub: userId } = await verifyAccessToken(token))
   } catch {
-    throw unauthenticated();
+    throw unauthenticated()
   }
 
-  const currentUser = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  const currentUser = await db.query.users.findFirst({ where: eq(users.id, userId) })
   if (!currentUser) {
-    throw unauthenticated();
+    throw unauthenticated()
   }
 
-  return { db, currentUser, userService };
+  return { db, currentUser, userService }
 }

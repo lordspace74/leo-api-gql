@@ -1,21 +1,21 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
-import { hashPassword } from "../auth/password";
-import type { DB } from "../db/client";
-import { type Role, type UserRow, users } from "../db/schema";
-import type { UserCursor } from "./cursor";
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { hashPassword } from '../auth/password'
+import type { DB } from '../db/client'
+import { type Role, type UserRow, users } from '../db/schema'
+import type { UserCursor } from './cursor'
 
 export interface CreateUserData {
-  name: string;
-  email: string;
-  password: string;
-  role?: Role;
+  name: string
+  email: string
+  password: string
+  role?: Role
 }
 
 export interface UpdateUserData {
-  name?: string;
-  email?: string;
-  password?: string;
-  role?: Role;
+  name?: string
+  email?: string
+  password?: string
+  role?: Role
 }
 
 /**
@@ -26,15 +26,15 @@ export class UserService {
   constructor(private readonly db: DB) {}
 
   findById(id: string): Promise<UserRow | undefined> {
-    return this.db.query.users.findFirst({ where: eq(users.id, id) });
+    return this.db.query.users.findFirst({ where: eq(users.id, id) })
   }
 
   findByEmail(email: string): Promise<UserRow | undefined> {
-    return this.db.query.users.findFirst({ where: eq(users.email, email) });
+    return this.db.query.users.findFirst({ where: eq(users.email, email) })
   }
 
   findAll(): Promise<UserRow[]> {
-    return this.db.query.users.findMany({ orderBy: asc(users.createdAt) });
+    return this.db.query.users.findMany({ orderBy: asc(users.createdAt) })
   }
 
   /**
@@ -43,10 +43,10 @@ export class UserService {
    * `after` cursor keeps paging stable under concurrent inserts.
    */
   async findPage(params: {
-    limit: number;
-    after?: UserCursor;
+    limit: number
+    after?: UserCursor
   }): Promise<{ rows: UserRow[]; hasNextPage: boolean }> {
-    const { limit, after } = params;
+    const { limit, after } = params
     const rows = await this.db
       .select()
       .from(users)
@@ -56,47 +56,47 @@ export class UserService {
           : undefined,
       )
       .orderBy(asc(users.createdAt), asc(users.id))
-      .limit(limit + 1);
+      .limit(limit + 1)
 
-    const hasNextPage = rows.length > limit;
-    return { rows: hasNextPage ? rows.slice(0, limit) : rows, hasNextPage };
+    const hasNextPage = rows.length > limit
+    return { rows: hasNextPage ? rows.slice(0, limit) : rows, hasNextPage }
   }
 
   async count(): Promise<number> {
-    const [row] = await this.db.select({ count: sql<number>`count(*)::int` }).from(users);
-    return row?.count ?? 0;
+    const [row] = await this.db.select({ count: sql<number>`count(*)::int` }).from(users)
+    return row?.count ?? 0
   }
 
   /** True if a different user already uses this email. */
   async isEmailTakenByOther(email: string, exceptId: string): Promise<boolean> {
     const row = await this.db.query.users.findFirst({
       where: and(eq(users.email, email), ne(users.id, exceptId)),
-    });
-    return row !== undefined;
+    })
+    return row !== undefined
   }
 
   async create(data: CreateUserData): Promise<UserRow> {
     const [row] = await this.db
       .insert(users)
       .values({ ...data, password: await hashPassword(data.password) })
-      .returning();
-    if (!row) throw new Error("Failed to create user");
-    return row;
+      .returning()
+    if (!row) throw new Error('Failed to create user')
+    return row
   }
 
   async update(id: string, data: UpdateUserData): Promise<UserRow> {
-    const values: UpdateUserData = { ...data };
+    const values: UpdateUserData = { ...data }
     if (data.password !== undefined) {
-      values.password = await hashPassword(data.password);
+      values.password = await hashPassword(data.password)
     }
-    const [row] = await this.db.update(users).set(values).where(eq(users.id, id)).returning();
-    if (!row) throw new Error(`Failed to update user ${id}`);
-    return row;
+    const [row] = await this.db.update(users).set(values).where(eq(users.id, id)).returning()
+    if (!row) throw new Error(`Failed to update user ${id}`)
+    return row
   }
 
   async delete(id: string): Promise<UserRow> {
-    const [row] = await this.db.delete(users).where(eq(users.id, id)).returning();
-    if (!row) throw new Error(`Failed to delete user ${id}`);
-    return row;
+    const [row] = await this.db.delete(users).where(eq(users.id, id)).returning()
+    if (!row) throw new Error(`Failed to delete user ${id}`)
+    return row
   }
 }

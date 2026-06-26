@@ -1,69 +1,69 @@
-import { GraphQLError } from "graphql";
-import type { z } from "zod";
-import { verifyPassword } from "./auth/password";
-import { signAccessToken } from "./auth/token";
-import type { Context } from "./context";
-import type { UserRow } from "./db/schema";
-import type { Resolvers } from "./generated/graphql";
-import { DateTimeScalar } from "./scalars";
-import { decodeCursor, encodeCursor } from "./users/cursor";
-import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from "./users/validation";
+import { GraphQLError } from 'graphql'
+import type { z } from 'zod'
+import { verifyPassword } from './auth/password'
+import { signAccessToken } from './auth/token'
+import type { Context } from './context'
+import type { UserRow } from './db/schema'
+import type { Resolvers } from './generated/graphql'
+import { DateTimeScalar } from './scalars'
+import { decodeCursor, encodeCursor } from './users/cursor'
+import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from './users/validation'
 
-const DEFAULT_PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 100;
+const DEFAULT_PAGE_SIZE = 20
+const MAX_PAGE_SIZE = 100
 
 /** Clamp/validate the requested page size. */
 function pageSize(first?: number | null): number {
-  if (first == null) return DEFAULT_PAGE_SIZE;
+  if (first == null) return DEFAULT_PAGE_SIZE
   if (first < 1) {
-    throw new GraphQLError("`first` must be a positive integer", {
-      extensions: { code: "BAD_USER_INPUT" },
-    });
+    throw new GraphQLError('`first` must be a positive integer', {
+      extensions: { code: 'BAD_USER_INPUT' },
+    })
   }
-  return Math.min(first, MAX_PAGE_SIZE);
+  return Math.min(first, MAX_PAGE_SIZE)
 }
 
 // --- Typed-error factories (returned as data; each carries __typename so the
 // default union/interface type resolution can discriminate). -----------------
 
 const emailAlreadyExists = (email: string) => ({
-  __typename: "EmailAlreadyExistsError" as const,
-  code: "EMAIL_ALREADY_EXISTS",
+  __typename: 'EmailAlreadyExistsError' as const,
+  code: 'EMAIL_ALREADY_EXISTS',
   message: `A user with email ${email} already exists`,
   email,
-});
+})
 
 const userNotFound = (id: string) => ({
-  __typename: "UserNotFoundError" as const,
-  code: "NOT_FOUND",
+  __typename: 'UserNotFoundError' as const,
+  code: 'NOT_FOUND',
   message: `No user found with id ${id}`,
   id,
-});
+})
 
 const invalidCredentials = () => ({
-  __typename: "InvalidCredentialsError" as const,
-  code: "INVALID_CREDENTIALS",
-  message: "Invalid email or password",
-});
+  __typename: 'InvalidCredentialsError' as const,
+  code: 'INVALID_CREDENTIALS',
+  message: 'Invalid email or password',
+})
 
 const cannotDeleteSelf = () => ({
-  __typename: "CannotDeleteSelfError" as const,
-  code: "CANNOT_DELETE_SELF",
-  message: "You cannot delete your own account",
-});
+  __typename: 'CannotDeleteSelfError' as const,
+  code: 'CANNOT_DELETE_SELF',
+  message: 'You cannot delete your own account',
+})
 
 const validationError = (error: z.ZodError) => {
-  const issue = error.issues[0];
+  const issue = error.issues[0]
   return {
-    __typename: "ValidationError" as const,
-    code: "VALIDATION_ERROR",
-    field: issue?.path.join(".") || "input",
-    message: issue?.message ?? "Invalid input",
-  };
-};
+    __typename: 'ValidationError' as const,
+    code: 'VALIDATION_ERROR',
+    field: issue?.path.join('.') || 'input',
+    message: issue?.message ?? 'Invalid input',
+  }
+}
 
 /** Tag a persisted row as the GraphQL `User` member of a result union. */
-const asUser = (row: UserRow) => ({ ...row, __typename: "User" as const });
+const asUser = (row: UserRow) => ({ ...row, __typename: 'User' as const })
 
 /**
  * The @auth directive guarantees authentication before these resolvers run;
@@ -71,11 +71,11 @@ const asUser = (row: UserRow) => ({ ...row, __typename: "User" as const });
  */
 function requireUser(ctx: Context): UserRow {
   if (!ctx.currentUser) {
-    throw new GraphQLError("Authentication required", {
-      extensions: { code: "UNAUTHENTICATED" },
-    });
+    throw new GraphQLError('Authentication required', {
+      extensions: { code: 'UNAUTHENTICATED' },
+    })
   }
-  return ctx.currentUser;
+  return ctx.currentUser
 }
 
 export const resolvers: Resolvers = {
@@ -85,15 +85,15 @@ export const resolvers: Resolvers = {
     me: (_parent, _args, ctx) => ctx.currentUser,
     user: async (_parent, { id }, ctx) => (await ctx.userService.findById(id)) ?? null,
     users: async (_parent, { first, after }, ctx) => {
-      const limit = pageSize(first);
-      const afterCursor = after ? decodeCursor(after) : undefined;
+      const limit = pageSize(first)
+      const afterCursor = after ? decodeCursor(after) : undefined
 
       const [{ rows, hasNextPage }, totalCount] = await Promise.all([
         ctx.userService.findPage({ limit, after: afterCursor }),
         ctx.userService.count(),
-      ]);
+      ])
 
-      const edges = rows.map((node) => ({ node, cursor: encodeCursor(node) }));
+      const edges = rows.map((node) => ({ node, cursor: encodeCursor(node) }))
       return {
         edges,
         totalCount,
@@ -103,72 +103,72 @@ export const resolvers: Resolvers = {
           startCursor: edges[0]?.cursor ?? null,
           endCursor: edges.at(-1)?.cursor ?? null,
         },
-      };
+      }
     },
   },
 
   Mutation: {
     register: async (_parent, { input }, ctx) => {
-      const parsed = registerSchema.safeParse(input);
-      if (!parsed.success) return validationError(parsed.error);
+      const parsed = registerSchema.safeParse(input)
+      if (!parsed.success) return validationError(parsed.error)
 
       if (await ctx.userService.findByEmail(parsed.data.email)) {
-        return emailAlreadyExists(parsed.data.email);
+        return emailAlreadyExists(parsed.data.email)
       }
 
-      const user = await ctx.userService.create(parsed.data);
-      return { __typename: "AuthPayload", user, accessToken: await signAccessToken(user) };
+      const user = await ctx.userService.create(parsed.data)
+      return { __typename: 'AuthPayload', user, accessToken: await signAccessToken(user) }
     },
 
     login: async (_parent, { email, password }, ctx) => {
-      const parsed = loginSchema.safeParse({ email, password });
-      if (!parsed.success) return invalidCredentials();
+      const parsed = loginSchema.safeParse({ email, password })
+      if (!parsed.success) return invalidCredentials()
 
-      const user = await ctx.userService.findByEmail(parsed.data.email);
+      const user = await ctx.userService.findByEmail(parsed.data.email)
       if (!user || !(await verifyPassword(parsed.data.password, user.password))) {
-        return invalidCredentials();
+        return invalidCredentials()
       }
-      return { __typename: "AuthPayload", user, accessToken: await signAccessToken(user) };
+      return { __typename: 'AuthPayload', user, accessToken: await signAccessToken(user) }
     },
 
     updateMe: async (_parent, { input }, ctx) => {
-      const me = requireUser(ctx);
-      const parsed = updateMeSchema.safeParse(input);
-      if (!parsed.success) return validationError(parsed.error);
+      const me = requireUser(ctx)
+      const parsed = updateMeSchema.safeParse(input)
+      if (!parsed.success) return validationError(parsed.error)
 
       if (
         parsed.data.email &&
         (await ctx.userService.isEmailTakenByOther(parsed.data.email, me.id))
       ) {
-        return emailAlreadyExists(parsed.data.email);
+        return emailAlreadyExists(parsed.data.email)
       }
 
-      return asUser(await ctx.userService.update(me.id, parsed.data));
+      return asUser(await ctx.userService.update(me.id, parsed.data))
     },
 
     updateUser: async (_parent, { id, input }, ctx) => {
-      const target = await ctx.userService.findById(id);
-      if (!target) return userNotFound(id);
+      const target = await ctx.userService.findById(id)
+      if (!target) return userNotFound(id)
 
-      const parsed = updateUserSchema.safeParse(input);
-      if (!parsed.success) return validationError(parsed.error);
+      const parsed = updateUserSchema.safeParse(input)
+      if (!parsed.success) return validationError(parsed.error)
 
       if (parsed.data.email && (await ctx.userService.isEmailTakenByOther(parsed.data.email, id))) {
-        return emailAlreadyExists(parsed.data.email);
+        return emailAlreadyExists(parsed.data.email)
       }
 
-      return asUser(await ctx.userService.update(id, parsed.data));
+      return asUser(await ctx.userService.update(id, parsed.data))
     },
 
     deleteUser: async (_parent, { id }, ctx) => {
-      const me = requireUser(ctx);
-      if (id === me.id) return cannotDeleteSelf();
+      const me = requireUser(ctx)
+      if (id === me.id) return cannotDeleteSelf()
 
-      const target = await ctx.userService.findById(id);
-      if (!target) return userNotFound(id);
+      const target = await ctx.userService.findById(id)
+      if (!target) return userNotFound(id)
 
-      const deletedUser = await ctx.userService.delete(id);
-      return { __typename: "DeleteUserSuccess", deletedUser };
+      const deletedUser = await ctx.userService.delete(id)
+      return { __typename: 'DeleteUserSuccess', deletedUser }
     },
   },
-};
+}

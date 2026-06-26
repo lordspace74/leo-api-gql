@@ -1,13 +1,13 @@
-import type { CodegenConfig } from "@graphql-codegen/cli";
+import type { CodegenConfig } from '@graphql-codegen/cli'
 
 const config: CodegenConfig = {
-  schema: "./src/schema.graphql",
+  schema: './src/schema.graphql',
   generates: {
-    "./src/generated/graphql.ts": {
-      plugins: ["typescript", "typescript-resolvers"],
+    './src/generated/graphql.ts': {
+      plugins: ['typescript', 'typescript-resolvers'],
       config: {
         // Resolvers return `Date` for the DateTime scalar.
-        scalars: { DateTime: "Date" },
+        scalars: { DateTime: 'Date' },
         // tsconfig uses verbatimModuleSyntax -> emit `import type`.
         useTypeImports: true,
         // Avoids `any` for unresolved index signatures.
@@ -15,12 +15,12 @@ const config: CodegenConfig = {
         // Resolver `parent` for User is the persisted Drizzle row (incl.
         // password), not the GraphQL output shape. Path is relative to the
         // generated file (src/generated/graphql.ts).
-        mappers: { User: "../db/schema#UserRow" },
+        mappers: { User: '../db/schema#UserRow' },
         // Every resolver's `ctx` is the per-request Context (db + currentUser).
-        contextType: "../context#Context",
+        contextType: '../context#Context',
       },
     },
   },
-};
+}
 
-export default config;
+export default config
