@@ -1,11 +1,8 @@
 import { jwtVerify, SignJWT } from 'jose'
 import type { Role } from '../db/schema'
+import { env } from '../env'
 
-const secretValue = process.env.JWT_SECRET
-if (!secretValue) {
-  throw new Error('JWT_SECRET is not set — see .env.example')
-}
-const secret = new TextEncoder().encode(secretValue)
+const secret = new TextEncoder().encode(env.JWT_SECRET)
 
 const ALG = 'HS256'
 const EXPIRES_IN = '7d'

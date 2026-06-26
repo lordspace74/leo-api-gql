@@ -26,7 +26,7 @@ jobs:
 
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/leo_api_gql_test
-      JWT_SECRET: test-secret
+      JWT_SECRET: ci-test-secret-change-me-0123456789abcdef
 
     steps:
       - uses: actions/checkout@v4
