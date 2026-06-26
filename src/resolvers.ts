@@ -6,7 +6,22 @@ import type { Context } from "./context";
 import type { UserRow } from "./db/schema";
 import type { Resolvers } from "./generated/graphql";
 import { DateTimeScalar } from "./scalars";
+import { decodeCursor, encodeCursor } from "./users/cursor";
 import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from "./users/validation";
+
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+
+/** Clamp/validate the requested page size. */
+function pageSize(first?: number | null): number {
+  if (first == null) return DEFAULT_PAGE_SIZE;
+  if (first < 1) {
+    throw new GraphQLError("`first` must be a positive integer", {
+      extensions: { code: "BAD_USER_INPUT" },
+    });
+  }
+  return Math.min(first, MAX_PAGE_SIZE);
+}
 
 // --- Typed-error factories (returned as data; each carries __typename so the
 // default union/interface type resolution can discriminate). -----------------
@@ -69,7 +84,27 @@ export const resolvers: Resolvers = {
   Query: {
     me: (_parent, _args, ctx) => ctx.currentUser,
     user: async (_parent, { id }, ctx) => (await ctx.userService.findById(id)) ?? null,
-    users: (_parent, _args, ctx) => ctx.userService.findAll(),
+    users: async (_parent, { first, after }, ctx) => {
+      const limit = pageSize(first);
+      const afterCursor = after ? decodeCursor(after) : undefined;
+
+      const [{ rows, hasNextPage }, totalCount] = await Promise.all([
+        ctx.userService.findPage({ limit, after: afterCursor }),
+        ctx.userService.count(),
+      ]);
+
+      const edges = rows.map((node) => ({ node, cursor: encodeCursor(node) }));
+      return {
+        edges,
+        totalCount,
+        pageInfo: {
+          hasNextPage,
+          hasPreviousPage: afterCursor !== undefined,
+          startCursor: edges[0]?.cursor ?? null,
+          endCursor: edges.at(-1)?.cursor ?? null,
+        },
+      };
+    },
   },
 
   Mutation: {

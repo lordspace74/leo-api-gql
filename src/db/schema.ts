@@ -13,8 +13,10 @@ export const users = pgTable("users", {
   /** Argon2id hash — never the plaintext. Write-only at the GraphQL layer. */
   password: varchar("password", { length: 255 }).notNull(),
   role: roleEnum("role").notNull().default("USER"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
+  // Millisecond precision (3) so values round-trip exactly through a JS Date —
+  // important for stable keyset cursors, which encode createdAt via toISOString().
+  createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),

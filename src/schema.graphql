@@ -95,6 +95,30 @@ type DeleteUserSuccess {
   deletedUser: User!
 }
 
+# --- Pagination (Relay cursor connection) ----------------------------------
+# Forward pagination via `first`/`after`. Cursors are opaque and encode the
+# keyset (createdAt, id), so paging is stable under concurrent inserts (unlike
+# offset). Ordering is by createdAt then id, ascending.
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type UserEdge {
+  cursor: String!
+  node: User!
+}
+
+type UserConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  "Total number of users, ignoring pagination."
+  totalCount: Int!
+}
+
 # --- Result unions (success | typed errors) --------------------------------
 
 union RegisterResult =
@@ -135,8 +159,8 @@ type Query {
   me: User
   "Fetch a single user by id."
   user(id: ID!): User @auth(requires: ADMIN)
-  "List all users."
-  users: [User!]! @auth(requires: ADMIN)
+  "Paginated list of users (forward cursor pagination)."
+  users(first: Int, after: String): UserConnection! @auth(requires: ADMIN)
 }
 
 input CreateUserInput {

@@ -6,7 +6,13 @@ const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 describe("queries: role gating", () => {
   beforeEach(resetDb);
 
-  const USERS = `{ users { id email } }`;
+  const USERS = `query($first: Int, $after: String) {
+    users(first: $first, after: $after) {
+      totalCount
+      edges { cursor node { id email } }
+      pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+    }
+  }`;
   const USER = `query($id: ID!) { user(id: $id) { id email } }`;
 
   test("users: anonymous -> UNAUTHENTICATED", async () => {
@@ -20,11 +26,13 @@ describe("queries: role gating", () => {
     expect(r.errors?.[0]?.extensions?.code).toBe("FORBIDDEN");
   });
 
-  test("users: ADMIN -> returns all", async () => {
+  test("users: ADMIN -> connection with all users", async () => {
     const admin = await seedUser({ role: "ADMIN" });
     await seedUser();
     const r = await exec(USERS, { as: admin });
-    expect(r.data.users).toHaveLength(2);
+    expect(r.data.users.totalCount).toBe(2);
+    expect(r.data.users.edges).toHaveLength(2);
+    expect(r.data.users.pageInfo.hasNextPage).toBe(false);
   });
 
   test("user(id): ADMIN -> record, USER -> FORBIDDEN", async () => {
@@ -42,6 +50,54 @@ describe("queries: role gating", () => {
     const admin = await seedUser({ role: "ADMIN" });
     const r = await exec(USER, { as: admin, variables: { id: ZERO_UUID } });
     expect(r.data.user).toBeNull();
+  });
+});
+
+describe("users: pagination", () => {
+  beforeEach(resetDb);
+
+  const PAGE = `query($first: Int, $after: String) {
+    users(first: $first, after: $after) {
+      totalCount
+      edges { cursor node { id } }
+      pageInfo { hasNextPage hasPreviousPage endCursor }
+    }
+  }`;
+
+  test("walks every user via first/after with no overlap", async () => {
+    const admin = await seedUser({ role: "ADMIN" });
+    await seedUser();
+    await seedUser();
+
+    const p1 = await exec(PAGE, { as: admin, variables: { first: 2 } });
+    expect(p1.data.users.totalCount).toBe(3);
+    expect(p1.data.users.edges).toHaveLength(2);
+    expect(p1.data.users.pageInfo.hasNextPage).toBe(true);
+    expect(p1.data.users.pageInfo.hasPreviousPage).toBe(false);
+
+    const p2 = await exec(PAGE, {
+      as: admin,
+      variables: { first: 2, after: p1.data.users.pageInfo.endCursor },
+    });
+    expect(p2.data.users.edges).toHaveLength(1);
+    expect(p2.data.users.pageInfo.hasNextPage).toBe(false);
+    expect(p2.data.users.pageInfo.hasPreviousPage).toBe(true);
+
+    const idOf = (e: { node: { id: string } }) => e.node.id;
+    const ids = [...p1.data.users.edges.map(idOf), ...p2.data.users.edges.map(idOf)];
+    expect(new Set(ids).size).toBe(3); // all distinct -> no overlap, full coverage
+  });
+
+  test("rejects first < 1 -> BAD_USER_INPUT", async () => {
+    const admin = await seedUser({ role: "ADMIN" });
+    const r = await exec(PAGE, { as: admin, variables: { first: 0 } });
+    expect(r.errors?.[0]?.extensions?.code).toBe("BAD_USER_INPUT");
+  });
+
+  test("rejects an invalid cursor -> BAD_USER_INPUT", async () => {
+    const admin = await seedUser({ role: "ADMIN" });
+    const r = await exec(PAGE, { as: admin, variables: { after: "not-a-valid-cursor" } });
+    expect(r.errors?.[0]?.extensions?.code).toBe("BAD_USER_INPUT");
   });
 });
 
