@@ -13,7 +13,7 @@ describe('queries: role gating', () => {
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
     }
   }`
-  const USER = `query($id: ID!) { user(id: $id) { id email } }`
+  const USER = `query($id: UUID!) { user(id: $id) { id email } }`
 
   test('users: anonymous -> UNAUTHENTICATED', async () => {
     const r = await exec(USERS)
@@ -50,6 +50,12 @@ describe('queries: role gating', () => {
     const admin = await seedUser({ role: 'ADMIN' })
     const r = await exec(USER, { as: admin, variables: { id: ZERO_UUID } })
     expect(r.data.user).toBeNull()
+  })
+
+  test('user(id): malformed UUID -> BAD_USER_INPUT (rejected before the DB)', async () => {
+    const admin = await seedUser({ role: 'ADMIN' })
+    const r = await exec(USER, { as: admin, variables: { id: 'not-a-uuid' } })
+    expect(r.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
   })
 })
 
@@ -150,7 +156,7 @@ describe('updateMe', () => {
 describe('updateUser (admin)', () => {
   beforeEach(resetDb)
 
-  const UPDATE_USER = `mutation($id: ID!, $i: UpdateUserInput!) {
+  const UPDATE_USER = `mutation($id: UUID!, $i: UpdateUserInput!) {
     updateUser(id: $id, input: $i) {
       __typename
       ... on User { role email }
@@ -188,7 +194,7 @@ describe('updateUser (admin)', () => {
 describe('deleteUser (admin)', () => {
   beforeEach(resetDb)
 
-  const DELETE = `mutation($id: ID!) {
+  const DELETE = `mutation($id: UUID!) {
     deleteUser(id: $id) {
       __typename
       ... on DeleteUserSuccess { deletedUser { id email } }

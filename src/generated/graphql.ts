@@ -13,6 +13,7 @@ export type Scalars = {
   Int: { input: number; output: number; }
   Float: { input: number; output: number; }
   DateTime: { input: Date; output: Date; }
+  UUID: { input: string; output: string; }
 };
 
 /** Returned on login/registration; carries the bearer access token. */
@@ -81,7 +82,7 @@ export type Mutation = {
 
 
 export type MutationDeleteUserArgs = {
-  id: Scalars['ID']['input'];
+  id: Scalars['UUID']['input'];
 };
 
 
@@ -102,7 +103,7 @@ export type MutationUpdateMeArgs = {
 
 
 export type MutationUpdateUserArgs = {
-  id: Scalars['ID']['input'];
+  id: Scalars['UUID']['input'];
   input: UpdateUserInput;
 };
 
@@ -126,7 +127,7 @@ export type Query = {
 
 
 export type QueryUserArgs = {
-  id: Scalars['ID']['input'];
+  id: Scalars['UUID']['input'];
 };
 
 
@@ -174,7 +175,7 @@ export type User = {
   __typename?: 'User';
   createdAt: Scalars['DateTime']['output'];
   email: Scalars['String']['output'];
-  id: Scalars['ID']['output'];
+  id: Scalars['UUID']['output'];
   name: Scalars['String']['output'];
   role: Role;
   updatedAt: Scalars['DateTime']['output'];
@@ -197,7 +198,7 @@ export type UserEdge = {
 export type UserNotFoundError = Error & {
   __typename?: 'UserNotFoundError';
   code: Scalars['String']['output'];
-  id: Scalars['ID']['output'];
+  id: Scalars['UUID']['output'];
   message: Scalars['String']['output'];
 };
 
@@ -330,7 +331,6 @@ export type ResolversTypes = ResolversObject<{
   DeleteUserSuccess: ResolverTypeWrapper<Omit<DeleteUserSuccess, 'deletedUser'> & { deletedUser: ResolversTypes['User'] }>;
   EmailAlreadyExistsError: ResolverTypeWrapper<EmailAlreadyExistsError>;
   Error: ResolverTypeWrapper<ResolversInterfaceTypes<ResolversTypes>['Error']>;
-  ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   InvalidCredentialsError: ResolverTypeWrapper<InvalidCredentialsError>;
   LoginResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['LoginResult']>;
@@ -340,6 +340,7 @@ export type ResolversTypes = ResolversObject<{
   RegisterResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RegisterResult']>;
   Role: Role;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
+  UUID: ResolverTypeWrapper<Scalars['UUID']['output']>;
   UpdateMeInput: UpdateMeInput;
   UpdateMeResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateMeResult']>;
   UpdateUserInput: UpdateUserInput;
@@ -362,7 +363,6 @@ export type ResolversParentTypes = ResolversObject<{
   DeleteUserSuccess: Omit<DeleteUserSuccess, 'deletedUser'> & { deletedUser: ResolversParentTypes['User'] };
   EmailAlreadyExistsError: EmailAlreadyExistsError;
   Error: ResolversInterfaceTypes<ResolversParentTypes>['Error'];
-  ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
   InvalidCredentialsError: InvalidCredentialsError;
   LoginResult: ResolversUnionTypes<ResolversParentTypes>['LoginResult'];
@@ -371,6 +371,7 @@ export type ResolversParentTypes = ResolversObject<{
   Query: Record<PropertyKey, never>;
   RegisterResult: ResolversUnionTypes<ResolversParentTypes>['RegisterResult'];
   String: Scalars['String']['output'];
+  UUID: Scalars['UUID']['output'];
   UpdateMeInput: UpdateMeInput;
   UpdateMeResult: ResolversUnionTypes<ResolversParentTypes>['UpdateMeResult'];
   UpdateUserInput: UpdateUserInput;
@@ -459,6 +460,10 @@ export type RegisterResultResolvers<ContextType = Context, ParentType extends Re
   __resolveType: TypeResolveFn<'AuthPayload' | 'EmailAlreadyExistsError' | 'ValidationError', ParentType, ContextType>;
 }>;
 
+export interface UuidScalarConfig extends GraphQLScalarTypeConfig<ResolversTypes['UUID'], any> {
+  name: 'UUID';
+}
+
 export type UpdateMeResultResolvers<ContextType = Context, ParentType extends ResolversParentTypes['UpdateMeResult'] = ResolversParentTypes['UpdateMeResult']> = ResolversObject<{
   __resolveType: TypeResolveFn<'EmailAlreadyExistsError' | 'User' | 'ValidationError', ParentType, ContextType>;
 }>;
@@ -470,7 +475,7 @@ export type UpdateUserResultResolvers<ContextType = Context, ParentType extends 
 export type UserResolvers<ContextType = Context, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = ResolversObject<{
   createdAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['UUID'], ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   role?: Resolver<ResolversTypes['Role'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
@@ -490,7 +495,7 @@ export type UserEdgeResolvers<ContextType = Context, ParentType extends Resolver
 
 export type UserNotFoundErrorResolvers<ContextType = Context, ParentType extends ResolversParentTypes['UserNotFoundError'] = ResolversParentTypes['UserNotFoundError']> = ResolversObject<{
   code?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['UUID'], ParentType, ContextType>;
   message?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -516,6 +521,7 @@ export type Resolvers<ContextType = Context> = ResolversObject<{
   PageInfo?: PageInfoResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   RegisterResult?: RegisterResultResolvers<ContextType>;
+  UUID?: GraphQLScalarType;
   UpdateMeResult?: UpdateMeResultResolvers<ContextType>;
   UpdateUserResult?: UpdateUserResultResolvers<ContextType>;
   User?: UserResolvers<ContextType>;
