@@ -16,8 +16,8 @@ const config: CodegenConfig = {
         // password), not the GraphQL output shape. Path is relative to the
         // generated file (src/generated/graphql.ts).
         mappers: { User: "../db/schema#UserRow" },
-        // contextType will be wired here once the context module lands, e.g.
-        //   contextType: "../context#Context"
+        // Every resolver's `ctx` is the per-request Context (db + currentUser).
+        contextType: "../context#Context",
       },
     },
   },

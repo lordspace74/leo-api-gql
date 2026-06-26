@@ -3,6 +3,9 @@ import { pgEnum, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 /** Mirrors the GraphQL `Role` enum. */
 export const roleEnum = pgEnum("role", ["USER", "ADMIN"]);
 
+/** "USER" | "ADMIN" — the single source of truth for roles. */
+export type Role = (typeof roleEnum.enumValues)[number];
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: varchar("name", { length: 255 }).notNull(),
