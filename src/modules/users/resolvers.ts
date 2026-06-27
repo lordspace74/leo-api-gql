@@ -51,6 +51,13 @@ const cannotDeleteSelf = () => ({
   message: 'You cannot delete your own account',
 })
 
+const conflictError = (currentVersion: number) => ({
+  __typename: 'ConflictError' as const,
+  code: 'CONFLICT',
+  message: 'The user was modified by someone else; re-read and retry',
+  currentVersion,
+})
+
 const validationError = (error: z.ZodError) => {
   const issue = error.issues[0]
   return {
@@ -132,15 +139,24 @@ export const resolvers: Resolvers = {
       const me = requireUser(ctx)
       const parsed = updateMeSchema.safeParse(input)
       if (!parsed.success) return validationError(parsed.error)
+      const { expectedVersion, ...data } = parsed.data
 
-      if (
-        parsed.data.email &&
-        (await ctx.userService.isEmailTakenByOther(parsed.data.email, me.id))
-      ) {
-        return emailAlreadyExists(parsed.data.email)
+      if (data.email && (await ctx.userService.isEmailTakenByOther(data.email, me.id))) {
+        return emailAlreadyExists(data.email)
       }
 
-      return asUser(await ctx.userService.update(me.id, parsed.data))
+      const updated = await ctx.userService.update(me.id, data, expectedVersion)
+      if (updated) return asUser(updated)
+
+      // No row matched id + expectedVersion: stale version, or (rarely) the
+      // account was deleted mid-request.
+      const current = await ctx.userService.findById(me.id)
+      if (!current) {
+        throw new GraphQLError('Your account no longer exists', {
+          extensions: { code: 'NOT_FOUND' },
+        })
+      }
+      return conflictError(current.version)
     },
 
     updateUser: async (_parent, { id, input }, ctx) => {
@@ -149,12 +165,19 @@ export const resolvers: Resolvers = {
 
       const parsed = updateUserSchema.safeParse(input)
       if (!parsed.success) return validationError(parsed.error)
+      const { expectedVersion, ...data } = parsed.data
 
-      if (parsed.data.email && (await ctx.userService.isEmailTakenByOther(parsed.data.email, id))) {
-        return emailAlreadyExists(parsed.data.email)
+      if (data.email && (await ctx.userService.isEmailTakenByOther(data.email, id))) {
+        return emailAlreadyExists(data.email)
       }
 
-      return asUser(await ctx.userService.update(id, parsed.data))
+      const updated = await ctx.userService.update(id, data, expectedVersion)
+      if (updated) return asUser(updated)
+
+      // No row matched id + expectedVersion: re-read to tell apart a stale
+      // version from a concurrent delete.
+      const current = await ctx.userService.findById(id)
+      return current ? conflictError(current.version) : userNotFound(id)
     },
 
     deleteUser: async (_parent, { id }, ctx) => {

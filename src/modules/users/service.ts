@@ -1,4 +1,5 @@
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import { hashPassword } from '@/auth/password'
 import type { DB } from '@/db/client'
 import { type Role, type UserRow, users } from '@/db/schema'
@@ -100,16 +101,29 @@ export class UserService {
     return row
   }
 
-  async update(id: string, data: UpdateUserData): Promise<UserRow> {
-    const values: UpdateUserData = { ...data }
-    if (data.email !== undefined) {
-      values.email = UserService.normalizeEmail(data.email)
+  /**
+   * Optimistic update: only writes if the row still has `expectedVersion`, and
+   * bumps the version. Returns the new row, or `undefined` when nothing matched
+   * (stale version, or the row no longer exists) — the caller disambiguates.
+   */
+  async update(
+    id: string,
+    data: UpdateUserData,
+    expectedVersion: number,
+  ): Promise<UserRow | undefined> {
+    const values: PgUpdateSetSource<typeof users> = {
+      version: sql`${users.version} + 1`,
     }
-    if (data.password !== undefined) {
-      values.password = await hashPassword(data.password)
-    }
-    const [row] = await this.db.update(users).set(values).where(eq(users.id, id)).returning()
-    if (!row) throw new Error(`Failed to update user ${id}`)
+    if (data.name !== undefined) values.name = data.name
+    if (data.email !== undefined) values.email = UserService.normalizeEmail(data.email)
+    if (data.password !== undefined) values.password = await hashPassword(data.password)
+    if (data.role !== undefined) values.role = data.role
+
+    const [row] = await this.db
+      .update(users)
+      .set(values)
+      .where(and(eq(users.id, id), eq(users.version, expectedVersion)))
+      .returning()
     return row
   }
 

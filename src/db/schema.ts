@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { integer, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 
 /** Mirrors the GraphQL `Role` enum. */
 export const roleEnum = pgEnum('role', ['USER', 'ADMIN'])
@@ -13,6 +13,8 @@ export const users = pgTable('users', {
   /** Argon2id hash — never the plaintext. Write-only at the GraphQL layer. */
   password: varchar('password', { length: 255 }).notNull(),
   role: roleEnum('role').notNull().default('USER'),
+  /** Optimistic-concurrency token; incremented on every update. */
+  version: integer('version').notNull().default(1),
   // Millisecond precision (3) so values round-trip exactly through a JS Date —
   // important for stable keyset cursors, which encode createdAt via toISOString().
   createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),

@@ -114,34 +114,65 @@ describe('updateMe', () => {
   const UPDATE_ME = `mutation($i: UpdateMeInput!) {
     updateMe(input: $i) {
       __typename
-      ... on User { name email }
+      ... on User { name email version }
       ... on EmailAlreadyExistsError { email }
       ... on ValidationError { field }
+      ... on ConflictError { currentVersion }
     }
   }`
 
-  test('updates own details', async () => {
+  test('updates own details and bumps version', async () => {
     const u = await seedUser({ name: 'Old' })
-    const r = await exec(UPDATE_ME, { as: u, variables: { i: { name: 'New' } } })
-    expect(r.data.updateMe).toMatchObject({ __typename: 'User', name: 'New' })
+    const r = await exec(UPDATE_ME, {
+      as: u,
+      variables: { i: { name: 'New', expectedVersion: u.version } },
+    })
+    expect(r.data.updateMe).toMatchObject({
+      __typename: 'User',
+      name: 'New',
+      version: u.version + 1,
+    })
   })
 
   test('anonymous -> UNAUTHENTICATED', async () => {
-    const r = await exec(UPDATE_ME, { variables: { i: { name: 'x' } } })
+    const r = await exec(UPDATE_ME, { variables: { i: { name: 'x', expectedVersion: 1 } } })
     expect(r.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED')
   })
 
   test('email taken by another -> EmailAlreadyExistsError', async () => {
     await seedUser({ email: 'taken@example.com' })
     const me = await seedUser({ email: 'mine@example.com' })
-    const r = await exec(UPDATE_ME, { as: me, variables: { i: { email: 'taken@example.com' } } })
+    const r = await exec(UPDATE_ME, {
+      as: me,
+      variables: { i: { email: 'taken@example.com', expectedVersion: me.version } },
+    })
     expect(r.data.updateMe.__typename).toBe('EmailAlreadyExistsError')
   })
 
   test('invalid email -> ValidationError', async () => {
     const me = await seedUser()
-    const r = await exec(UPDATE_ME, { as: me, variables: { i: { email: 'nope' } } })
+    const r = await exec(UPDATE_ME, {
+      as: me,
+      variables: { i: { email: 'nope', expectedVersion: me.version } },
+    })
     expect(r.data.updateMe.__typename).toBe('ValidationError')
+  })
+
+  test('stale expectedVersion -> ConflictError with currentVersion', async () => {
+    const me = await seedUser({ name: 'Old' })
+    const first = await exec(UPDATE_ME, {
+      as: me,
+      variables: { i: { name: 'New', expectedVersion: me.version } },
+    })
+    expect(first.data.updateMe.version).toBe(me.version + 1)
+
+    // reuse the now-stale version
+    const stale = await exec(UPDATE_ME, {
+      as: me,
+      variables: { i: { name: 'Newer', expectedVersion: me.version } },
+    })
+    expect(stale.data.updateMe.__typename).toBe('ConflictError')
+    expect(stale.data.updateMe.currentVersion).toBe(me.version + 1)
   })
 
   test('cannot change own role: `role` is not part of UpdateMeInput', async () => {
@@ -160,8 +191,9 @@ describe('updateUser (admin)', () => {
   const UPDATE_USER = `mutation($id: ID!, $i: UpdateUserInput!) {
     updateUser(id: $id, input: $i) {
       __typename
-      ... on User { role email }
+      ... on User { role email version }
       ... on UserNotFoundError { id }
+      ... on ConflictError { currentVersion }
     }
   }`
 
@@ -170,7 +202,7 @@ describe('updateUser (admin)', () => {
     const target = await seedUser({ role: 'USER' })
     const r = await exec(UPDATE_USER, {
       as: admin,
-      variables: { id: target.id, i: { role: 'ADMIN' } },
+      variables: { id: target.id, i: { role: 'ADMIN', expectedVersion: target.version } },
     })
     expect(r.data.updateUser).toMatchObject({ __typename: 'User', role: 'ADMIN' })
   })
@@ -179,7 +211,7 @@ describe('updateUser (admin)', () => {
     const admin = await seedUser({ role: 'ADMIN' })
     const r = await exec(UPDATE_USER, {
       as: admin,
-      variables: { id: ZERO_UUID, i: { name: 'Ghost' } },
+      variables: { id: ZERO_UUID, i: { name: 'Ghost', expectedVersion: 1 } },
     })
     expect(r.data.updateUser.__typename).toBe('UserNotFoundError')
   })
@@ -187,8 +219,26 @@ describe('updateUser (admin)', () => {
   test('non-admin -> FORBIDDEN', async () => {
     const user = await seedUser({ role: 'USER' })
     const target = await seedUser()
-    const r = await exec(UPDATE_USER, { as: user, variables: { id: target.id, i: { name: 'x' } } })
+    const r = await exec(UPDATE_USER, {
+      as: user,
+      variables: { id: target.id, i: { name: 'x', expectedVersion: target.version } },
+    })
     expect(r.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+  })
+
+  test('stale expectedVersion -> ConflictError', async () => {
+    const admin = await seedUser({ role: 'ADMIN' })
+    const target = await seedUser({ role: 'USER' })
+    await exec(UPDATE_USER, {
+      as: admin,
+      variables: { id: target.id, i: { name: 'First', expectedVersion: target.version } },
+    })
+    const stale = await exec(UPDATE_USER, {
+      as: admin,
+      variables: { id: target.id, i: { name: 'Second', expectedVersion: target.version } },
+    })
+    expect(stale.data.updateUser.__typename).toBe('ConflictError')
+    expect(stale.data.updateUser.currentVersion).toBe(target.version + 1)
   })
 })
 

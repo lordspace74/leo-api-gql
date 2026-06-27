@@ -4,6 +4,11 @@ const name = z.string().min(1, 'Name is required').max(255)
 const email = z.email('Must be a valid email address')
 const password = z.string().min(8, 'Password must be at least 8 characters').max(255)
 const role = z.enum(['USER', 'ADMIN'])
+const expectedVersion = z.number().int().min(1)
+
+/** At least one updatable field (i.e. something besides `expectedVersion`). */
+const hasUpdatableField = (data: Record<string, unknown>) =>
+  Object.keys(data).some((key) => key !== 'expectedVersion')
 
 export const registerSchema = z.object({
   name,
@@ -22,8 +27,9 @@ export const updateMeSchema = z
     name: name.optional(),
     email: email.optional(),
     password: password.optional(),
+    expectedVersion,
   })
-  .refine((data) => Object.keys(data).length > 0, { message: 'No fields to update' })
+  .refine(hasUpdatableField, { message: 'No fields to update' })
 
 export const updateUserSchema = z
   .object({
@@ -31,5 +37,6 @@ export const updateUserSchema = z
     email: email.optional(),
     password: password.optional(),
     role: role.optional(),
+    expectedVersion,
   })
-  .refine((data) => Object.keys(data).length > 0, { message: 'No fields to update' })
+  .refine(hasUpdatableField, { message: 'No fields to update' })

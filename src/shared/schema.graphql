@@ -51,6 +51,16 @@ type ValidationError implements Error {
   field: String!
 }
 
+"""
+Optimistic-concurrency failure: the entity changed since you read it. Re-read
+it, reapply your change against `currentVersion`, and retry.
+"""
+type ConflictError implements Error {
+  message: String!
+  code: String!
+  currentVersion: Int!
+}
+
 # --- Pagination (Relay cursor connection) ----------------------------------
 # Reusable PageInfo for any cursor connection. Cursors are opaque and encode a
 # keyset, so forward paging is stable under concurrent inserts (unlike offset).

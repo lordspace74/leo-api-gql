@@ -71,10 +71,32 @@ describe('UserService', () => {
       email: 'u@example.com',
       password: 'password1',
     })
-    const updated = await service.update(user.id, { name: 'New', password: 'password2' })
-    expect(updated.name).toBe('New')
-    expect(updated.email).toBe('u@example.com') // untouched
-    expect(await verifyPassword('password2', updated.password)).toBe(true)
+    const updated = await service.update(
+      user.id,
+      { name: 'New', password: 'password2' },
+      user.version,
+    )
+    expect(updated).toBeDefined()
+    expect(updated?.name).toBe('New')
+    expect(updated?.email).toBe('u@example.com') // untouched
+    expect(updated?.version).toBe(user.version + 1) // bumped
+    expect(await verifyPassword('password2', updated?.password ?? '')).toBe(true)
+  })
+
+  test('update with a stale version writes nothing and returns undefined', async () => {
+    const user = await service.create({
+      name: 'A',
+      email: 'opt@example.com',
+      password: 'password1',
+    })
+    const first = await service.update(user.id, { name: 'First' }, user.version)
+    expect(first?.version).toBe(user.version + 1)
+
+    const stale = await service.update(user.id, { name: 'Second' }, user.version) // reused old version
+    expect(stale).toBeUndefined()
+
+    const fresh = await service.findById(user.id)
+    expect(fresh?.name).toBe('First') // the stale write did not apply
   })
 
   test('delete removes the row and returns the deleted snapshot', async () => {

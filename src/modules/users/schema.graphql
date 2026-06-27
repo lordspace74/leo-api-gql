@@ -30,6 +30,8 @@ type User {
   name: String!
   email: String!
   role: Role!
+  "Optimistic-concurrency token; pass back as `expectedVersion` when updating."
+  version: Int!
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -79,6 +81,7 @@ union UpdateMeResult =
     User
   | EmailAlreadyExistsError
   | ValidationError
+  | ConflictError
 
 "Forbidden is thrown by @auth, so it isn't a variant here."
 union UpdateUserResult =
@@ -86,6 +89,7 @@ union UpdateUserResult =
   | UserNotFoundError
   | EmailAlreadyExistsError
   | ValidationError
+  | ConflictError
 
 "Forbidden is thrown by @auth; only the admin-vs-target rules remain as data."
 union DeleteUserResult =
@@ -119,6 +123,8 @@ input UpdateMeInput {
   name: String
   email: String
   password: String
+  "The version you last read; the update fails with ConflictError if it moved on."
+  expectedVersion: Int!
 }
 
 "Unlike `UpdateMeInput`, this includes `role`."
@@ -127,6 +133,8 @@ input UpdateUserInput {
   email: String
   password: String
   role: Role
+  "The version you last read; the update fails with ConflictError if it moved on."
+  expectedVersion: Int!
 }
 
 type Mutation {

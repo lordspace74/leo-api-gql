@@ -29,6 +29,17 @@ export type CannotDeleteSelfError = Error & {
   message: Scalars['String']['output'];
 };
 
+/**
+ * Optimistic-concurrency failure: the entity changed since you read it. Re-read
+ * it, reapply your change against `currentVersion`, and retry.
+ */
+export type ConflictError = Error & {
+  __typename?: 'ConflictError';
+  code: Scalars['String']['output'];
+  currentVersion: Scalars['Int']['output'];
+  message: Scalars['String']['output'];
+};
+
 export type CreateUserInput = {
   email: Scalars['String']['input'];
   name: Scalars['String']['input'];
@@ -148,6 +159,8 @@ export enum Role {
  */
 export type UpdateMeInput = {
   email?: InputMaybe<Scalars['String']['input']>;
+  /** The version you last read; the update fails with ConflictError if it moved on. */
+  expectedVersion: Scalars['Int']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   password?: InputMaybe<Scalars['String']['input']>;
 };
@@ -156,18 +169,20 @@ export type UpdateMeInput = {
  * Self-update can't be forbidden (you may always edit yourself) or not-found
  * (you're authenticated, so you exist).
  */
-export type UpdateMeResult = EmailAlreadyExistsError | User | ValidationError;
+export type UpdateMeResult = ConflictError | EmailAlreadyExistsError | User | ValidationError;
 
 /** Unlike `UpdateMeInput`, this includes `role`. */
 export type UpdateUserInput = {
   email?: InputMaybe<Scalars['String']['input']>;
+  /** The version you last read; the update fails with ConflictError if it moved on. */
+  expectedVersion: Scalars['Int']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   password?: InputMaybe<Scalars['String']['input']>;
   role?: InputMaybe<Role>;
 };
 
 /** Forbidden is thrown by @auth, so it isn't a variant here. */
-export type UpdateUserResult = EmailAlreadyExistsError | User | UserNotFoundError | ValidationError;
+export type UpdateUserResult = ConflictError | EmailAlreadyExistsError | User | UserNotFoundError | ValidationError;
 
 /** A registered user. `password` is write-only and never exposed in output. */
 export type User = {
@@ -178,6 +193,8 @@ export type User = {
   name: Scalars['String']['output'];
   role: Role;
   updatedAt: Scalars['DateTime']['output'];
+  /** Optimistic-concurrency token; pass back as `expectedVersion` when updating. */
+  version: Scalars['Int']['output'];
 };
 
 export type UserConnection = {
@@ -296,11 +313,13 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = Reso
     | ( ValidationError )
   ;
   UpdateMeResult:
+    | ( ConflictError )
     | ( EmailAlreadyExistsError )
     | ( UserRow )
     | ( ValidationError )
   ;
   UpdateUserResult:
+    | ( ConflictError )
     | ( EmailAlreadyExistsError )
     | ( UserRow )
     | ( UserNotFoundError )
@@ -312,6 +331,7 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = Reso
 export type ResolversInterfaceTypes<_RefType extends Record<string, unknown>> = ResolversObject<{
   Error:
     | ( CannotDeleteSelfError )
+    | ( ConflictError )
     | ( EmailAlreadyExistsError )
     | ( InvalidCredentialsError )
     | ( UserNotFoundError )
@@ -324,6 +344,7 @@ export type ResolversTypes = ResolversObject<{
   AuthPayload: ResolverTypeWrapper<Omit<AuthPayload, 'user'> & { user: ResolversTypes['User'] }>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   CannotDeleteSelfError: ResolverTypeWrapper<CannotDeleteSelfError>;
+  ConflictError: ResolverTypeWrapper<ConflictError>;
   CreateUserInput: CreateUserInput;
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
   DeleteUserResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['DeleteUserResult']>;
@@ -356,6 +377,7 @@ export type ResolversParentTypes = ResolversObject<{
   AuthPayload: Omit<AuthPayload, 'user'> & { user: ResolversParentTypes['User'] };
   Boolean: Scalars['Boolean']['output'];
   CannotDeleteSelfError: CannotDeleteSelfError;
+  ConflictError: ConflictError;
   CreateUserInput: CreateUserInput;
   DateTime: Scalars['DateTime']['output'];
   DeleteUserResult: ResolversUnionTypes<ResolversParentTypes>['DeleteUserResult'];
@@ -400,6 +422,13 @@ export type CannotDeleteSelfErrorResolvers<ContextType = Context, ParentType ext
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ConflictErrorResolvers<ContextType = Context, ParentType extends ResolversParentTypes['ConflictError'] = ResolversParentTypes['ConflictError']> = ResolversObject<{
+  code?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  currentVersion?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  message?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export interface DateTimeScalarConfig extends GraphQLScalarTypeConfig<ResolversTypes['DateTime'], any> {
   name: 'DateTime';
 }
@@ -421,7 +450,7 @@ export type EmailAlreadyExistsErrorResolvers<ContextType = Context, ParentType e
 }>;
 
 export type ErrorResolvers<ContextType = Context, ParentType extends ResolversParentTypes['Error'] = ResolversParentTypes['Error']> = ResolversObject<{
-  __resolveType: TypeResolveFn<'CannotDeleteSelfError' | 'EmailAlreadyExistsError' | 'InvalidCredentialsError' | 'UserNotFoundError' | 'ValidationError', ParentType, ContextType>;
+  __resolveType: TypeResolveFn<'CannotDeleteSelfError' | 'ConflictError' | 'EmailAlreadyExistsError' | 'InvalidCredentialsError' | 'UserNotFoundError' | 'ValidationError', ParentType, ContextType>;
 }>;
 
 export type InvalidCredentialsErrorResolvers<ContextType = Context, ParentType extends ResolversParentTypes['InvalidCredentialsError'] = ResolversParentTypes['InvalidCredentialsError']> = ResolversObject<{
@@ -460,11 +489,11 @@ export type RegisterResultResolvers<ContextType = Context, ParentType extends Re
 }>;
 
 export type UpdateMeResultResolvers<ContextType = Context, ParentType extends ResolversParentTypes['UpdateMeResult'] = ResolversParentTypes['UpdateMeResult']> = ResolversObject<{
-  __resolveType: TypeResolveFn<'EmailAlreadyExistsError' | 'User' | 'ValidationError', ParentType, ContextType>;
+  __resolveType: TypeResolveFn<'ConflictError' | 'EmailAlreadyExistsError' | 'User' | 'ValidationError', ParentType, ContextType>;
 }>;
 
 export type UpdateUserResultResolvers<ContextType = Context, ParentType extends ResolversParentTypes['UpdateUserResult'] = ResolversParentTypes['UpdateUserResult']> = ResolversObject<{
-  __resolveType: TypeResolveFn<'EmailAlreadyExistsError' | 'User' | 'UserNotFoundError' | 'ValidationError', ParentType, ContextType>;
+  __resolveType: TypeResolveFn<'ConflictError' | 'EmailAlreadyExistsError' | 'User' | 'UserNotFoundError' | 'ValidationError', ParentType, ContextType>;
 }>;
 
 export type UserResolvers<ContextType = Context, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = ResolversObject<{
@@ -474,6 +503,7 @@ export type UserResolvers<ContextType = Context, ParentType extends ResolversPar
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   role?: Resolver<ResolversTypes['Role'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  version?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -505,6 +535,7 @@ export type ValidationErrorResolvers<ContextType = Context, ParentType extends R
 export type Resolvers<ContextType = Context> = ResolversObject<{
   AuthPayload?: AuthPayloadResolvers<ContextType>;
   CannotDeleteSelfError?: CannotDeleteSelfErrorResolvers<ContextType>;
+  ConflictError?: ConflictErrorResolvers<ContextType>;
   DateTime?: GraphQLScalarType;
   DeleteUserResult?: DeleteUserResultResolvers<ContextType>;
   DeleteUserSuccess?: DeleteUserSuccessResolvers<ContextType>;
