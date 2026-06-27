@@ -73,16 +73,23 @@ bun run test                   # 30 integration + unit tests against leo_api_gql
 | `updateUser(id, input)` | ADMIN |
 | `deleteUser(id)` | ADMIN |
 
-The full contract lives in [`src/schema.graphql`](src/schema.graphql).
+The contract is split across module SDL files — shared cross-cutting types in
+[`src/shared/schema.graphql`](src/shared/schema.graphql) and the user feature in
+[`src/modules/users/schema.graphql`](src/modules/users/schema.graphql).
 
 ## Design decisions
 
 These are the choices that matter; each is documented inline in the schema too.
 
-- **SDL-first + codegen.** [`src/schema.graphql`](src/schema.graphql) is the
-  single source of truth; codegen produces fully-typed resolvers and maps the
-  GraphQL `User` onto the Drizzle row, so resolvers can't drift from the schema
-  or the database.
+- **SDL-first + codegen.** The SDL is the single source of truth; codegen
+  produces fully-typed resolvers and maps the GraphQL `User` onto the Drizzle
+  row, so resolvers can't drift from the schema or the database.
+
+- **Modular by feature.** Each feature is a self-contained slice under
+  `src/modules/<name>/` (its own `schema.graphql` + `resolvers` + `service` +
+  `validation`); cross-cutting types live in `src/shared/`. `src/modules/index.ts`
+  is the registry, and `buildSchema` composes `shared + modules` without knowing
+  any individual feature.
 
 - **Authorization is a declarative directive.** `@auth(requires: Role!)` gates
   fields/types with minimum-role semantics (`ADMIN ≥ USER`). It throws a
@@ -113,24 +120,31 @@ These are the choices that matter; each is documented inline in the schema too.
 
 ```
 src/
-  schema.graphql        # the GraphQL contract (SDL)
-  buildSchema.ts        # makeExecutableSchema + @auth transformer
-  context.ts            # per-request context (db, currentUser, services)
-  resolvers.ts          # resolvers; errors-as-data union variants
-  scalars.ts            # DateTime scalar
+  buildSchema.ts          # composes shared + modules, applies @auth
+  context.ts              # per-request context (db, currentUser, services)
+  env.ts                  # zod-validated, fail-fast environment
+  shared/                 # cross-cutting GraphQL concerns
+    schema.graphql        # DateTime, Role, @auth, Error, ValidationError, PageInfo
+    scalars.ts            # DateTime scalar
+    resolvers.ts          # scalar resolvers
+  modules/                # feature modules (vertical slices)
+    index.ts              # registry: aggregates each module's typeDefs + resolvers
+    users/
+      schema.graphql      # User, AuthPayload, errors, connection, unions, Query/Mutation
+      resolvers.ts        # thin: validate → service → union mapping
+      service.ts          # persistence + hashing + normalization
+      validation.ts       # zod input schemas
   auth/
-    directive.ts        # @auth role-gating transformer
-    password.ts         # argon2id hashing (Bun.password)
-    token.ts            # JWT sign/verify (jose)
+    directive.ts          # @auth role-gating transformer
+    password.ts           # argon2id hashing (Bun.password)
+    token.ts              # JWT sign/verify (jose)
   db/
-    schema.ts           # Drizzle users table + Role
-    client.ts           # postgres-js connection
-  users/
-    service.ts          # persistence + hashing
-    validation.ts       # zod input schemas
-  generated/graphql.ts  # codegen output (typed resolvers)
-tests/                  # bun:test integration + unit tests
-drizzle/                # generated SQL migrations
+    schema.ts             # Drizzle users table + Role
+    client.ts             # postgres-js connection
+  pagination/cursor.ts    # opaque keyset cursor encode/decode
+  generated/graphql.ts    # codegen output (typed resolvers)
+tests/                    # bun:test integration + unit tests
+drizzle/                  # generated SQL migrations
 ```
 
 ## Scripts

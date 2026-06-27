@@ -1,0 +1,63 @@
+scalar DateTime
+
+enum Role {
+  USER
+  ADMIN
+}
+
+# ---------------------------------------------------------------------------
+# Authorization
+#
+# Role-gating is declarative via @auth. Minimum-role semantics: ADMIN >= USER,
+# so @auth(requires: USER) means "authenticated" and @auth(requires: ADMIN)
+# means "admin only". The directive throws a GraphQLError before the field
+# resolver runs (it does not return data), tagged with a machine-readable
+# extensions.code of UNAUTHENTICATED or FORBIDDEN.
+#
+# We deliberately do NOT set extensions.http.status — HTTP stays 200 and clients
+# branch on extensions.code, which is the idiomatic GraphQL contract. (Yoga
+# still returns 400 on its own for malformed/invalid queries.)
+#
+# Token handling is split by cause: a *missing* token is a valid anonymous
+# request (currentUser = null; `me` returns null, @auth fields reject with
+# UNAUTHENTICATED), whereas a *present-but-invalid/expired* token is thrown as
+# UNAUTHENTICATED at context creation so clients can re-authenticate instead of
+# silently appearing logged out. `me` is therefore deliberately nullable and
+# un-gated.
+# ---------------------------------------------------------------------------
+directive @auth(requires: Role!) on FIELD_DEFINITION | OBJECT
+
+# ---------------------------------------------------------------------------
+# Errors as data
+#
+# Mutations never throw GraphQLErrors for expected/business failures. Instead
+# each mutation returns a union of its success type and the specific errors it
+# can produce. Every error implements `Error`, so a client can always select
+# `... on Error { message code }` without knowing the concrete type.
+#
+# `code` is a stable, machine-readable discriminator; `message` is human text.
+# (Authorization failures are the exception: they are thrown by @auth, not
+# modelled here, because a generic directive can't know each field's variants.)
+# ---------------------------------------------------------------------------
+interface Error {
+  message: String!
+  code: String!
+}
+
+type ValidationError implements Error {
+  message: String!
+  code: String!
+  "The input field that failed validation, e.g. \"email\"."
+  field: String!
+}
+
+# --- Pagination (Relay cursor connection) ----------------------------------
+# Reusable PageInfo for any cursor connection. Cursors are opaque and encode a
+# keyset, so forward paging is stable under concurrent inserts (unlike offset).
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}

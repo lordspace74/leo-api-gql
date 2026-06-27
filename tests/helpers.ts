@@ -2,7 +2,7 @@ import { graphql } from 'graphql'
 import { schema } from '../src/buildSchema'
 import { db } from '../src/db/client'
 import { type Role, type UserRow, users } from '../src/db/schema'
-import { UserService } from '../src/users/service'
+import { UserService } from '../src/modules/users/service'
 
 const userService = new UserService(db)
 

@@ -3,7 +3,7 @@ import { GraphQLError } from 'graphql'
 import { verifyAccessToken } from './auth/token'
 import { db } from './db/client'
 import { type UserRow, users } from './db/schema'
-import { UserService } from './users/service'
+import { UserService } from './modules/users/service'
 
 const userService = new UserService(db)
 

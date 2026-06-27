@@ -1,13 +1,12 @@
 import { GraphQLError } from 'graphql'
 import type { z } from 'zod'
-import { verifyPassword } from './auth/password'
-import { signAccessToken } from './auth/token'
-import type { Context } from './context'
-import type { UserRow } from './db/schema'
-import type { Resolvers } from './generated/graphql'
-import { decodeCursor, encodeCursor } from './pagination/cursor'
-import { DateTimeScalar } from './scalars'
-import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from './users/validation'
+import { verifyPassword } from '../../auth/password'
+import { signAccessToken } from '../../auth/token'
+import type { Context } from '../../context'
+import type { UserRow } from '../../db/schema'
+import type { Resolvers } from '../../generated/graphql'
+import { decodeCursor, encodeCursor } from '../../pagination/cursor'
+import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from './validation'
 
 const DEFAULT_PAGE_SIZE = 20
 const MAX_PAGE_SIZE = 100
@@ -79,8 +78,6 @@ function requireUser(ctx: Context): UserRow {
 }
 
 export const resolvers: Resolvers = {
-  DateTime: DateTimeScalar,
-
   Query: {
     me: (_parent, _args, ctx) => ctx.currentUser,
     user: async (_parent, { id }, ctx) => (await ctx.userService.findById(id)) ?? null,
