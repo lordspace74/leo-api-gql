@@ -1,4 +1,4 @@
-import type { Resolvers } from '@/generated/graphql'
+import type { Resolvers } from '@/generated/graphql.generated'
 import { resolvers as userResolvers } from './users/resolvers'
 
 // Register each feature module here: its SDL slice + resolver map. The schema

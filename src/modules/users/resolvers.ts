@@ -4,7 +4,7 @@ import { verifyPassword } from '@/auth/password'
 import { signAccessToken } from '@/auth/token'
 import type { Context } from '@/context'
 import type { UserRow } from '@/db/schema'
-import type { Resolvers } from '@/generated/graphql'
+import type { Resolvers } from '@/generated/graphql.generated'
 import { decodeCursor, encodeCursor } from '@/pagination/cursor'
 import { loginSchema, registerSchema, updateMeSchema, updateUserSchema } from './validation'
 

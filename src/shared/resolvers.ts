@@ -1,5 +1,5 @@
 import { DateTimeISOResolver } from 'graphql-scalars'
-import type { Resolvers } from '@/generated/graphql'
+import type { Resolvers } from '@/generated/graphql.generated'
 
 /**
  * Resolvers for cross-cutting types. The SDL `DateTime` scalar is backed by

@@ -13,7 +13,7 @@ const config: CodegenConfig = {
       plugins: ['schema-ast'],
       config: { includeDirectives: true },
     },
-    './src/generated/graphql.ts': {
+    './src/generated/graphql.generated.ts': {
       plugins: ['typescript', 'typescript-resolvers'],
       config: {
         // Resolvers produce/consume `Date` for the DateTime scalar.
@@ -24,7 +24,7 @@ const config: CodegenConfig = {
         useIndexSignature: true,
         // Resolver `parent` for User is the persisted Drizzle row (incl.
         // password), not the GraphQL output shape. Path is relative to the
-        // generated file (src/generated/graphql.ts).
+        // generated file (src/generated/graphql.generated.ts).
         mappers: { User: '../db/schema#UserRow' },
         // Every resolver's `ctx` is the per-request Context (db + currentUser).
         contextType: '../context#Context',

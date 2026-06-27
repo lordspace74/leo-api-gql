@@ -142,7 +142,9 @@ src/
     schema.ts             # Drizzle users table + Role
     client.ts             # postgres-js connection
   pagination/cursor.ts    # opaque keyset cursor encode/decode
-  generated/graphql.ts    # codegen output (typed resolvers)
+  generated/             # codegen output (do not edit)
+    graphql.generated.ts    # typed resolvers
+    schema.generated.graphql # merged SDL (the assembled contract)
 tests/                    # bun:test integration + unit tests
 drizzle/                  # generated SQL migrations
 ```
