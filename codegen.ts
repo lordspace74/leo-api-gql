@@ -9,7 +9,7 @@ const config: CodegenConfig = {
     // external tooling). `includeDirectives` keeps @auth usages, which a plain
     // printSchema would drop. Note: `#` comments from the modules are not
     // preserved — the module SDLs remain the documented source.
-    './src/generated/schema.graphql': {
+    './src/generated/schema.generated.graphql': {
       plugins: ['schema-ast'],
       config: { includeDirectives: true },
     },
