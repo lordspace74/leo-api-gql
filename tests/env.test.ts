@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { parseEnv } from '../src/env'
+import { parseEnv } from '@/env'
 
 const VALID = {
   DATABASE_URL: 'postgres://localhost:5432/db',

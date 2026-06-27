@@ -1,4 +1,4 @@
-import type { Resolvers } from '../generated/graphql'
+import type { Resolvers } from '@/generated/graphql'
 import { DateTimeScalar } from './scalars'
 
 /** Resolvers for cross-cutting types (scalars shared across modules). */

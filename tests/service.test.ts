@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { verifyPassword } from '../src/auth/password'
-import { db } from '../src/db/client'
-import { UserService } from '../src/modules/users/service'
+import { verifyPassword } from '@/auth/password'
+import { db } from '@/db/client'
+import { UserService } from '@/modules/users/service'
 import { resetDb } from './helpers'
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000'

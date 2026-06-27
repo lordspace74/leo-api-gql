@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { signAccessToken } from '../src/auth/token'
-import { createContext } from '../src/context'
+import { signAccessToken } from '@/auth/token'
+import { createContext } from '@/context'
 import { exec, resetDb, seedUser } from './helpers'
 
 const REGISTER = `mutation($i: CreateUserInput!) {

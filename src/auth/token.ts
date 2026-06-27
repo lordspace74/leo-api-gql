@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from 'jose'
-import type { Role } from '../db/schema'
-import { env } from '../env'
+import type { Role } from '@/db/schema'
+import { env } from '@/env'
 
 const secret = new TextEncoder().encode(env.JWT_SECRET)
 

@@ -15,6 +15,12 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
 
+    // Path alias (resolved natively by Bun and tsc)
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+
     // Best practices
     "strict": true,
     "skipLibCheck": true,

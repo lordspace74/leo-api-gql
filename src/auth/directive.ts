@@ -1,7 +1,7 @@
 import { getDirective, MapperKind, mapSchema } from '@graphql-tools/utils'
 import { defaultFieldResolver, GraphQLError, type GraphQLSchema } from 'graphql'
-import type { Context } from '../context'
-import type { Role } from '../db/schema'
+import type { Context } from '@/context'
+import type { Role } from '@/db/schema'
 
 const ROLE_RANK: Record<Role, number> = { USER: 1, ADMIN: 2 }
 
