@@ -88,7 +88,7 @@ These are the choices that matter; each is documented inline in the schema too.
 - **Modular by feature.** Each feature is a self-contained slice under
   `src/modules/<name>/` (its own `schema.graphql` + `resolvers` + `service` +
   `validation`); cross-cutting types live in `src/shared/`. `src/modules/index.ts`
-  is the registry, and `buildSchema` composes `shared + modules` without knowing
+  is the registry, and `schema.ts` composes `shared + modules` without knowing
   any individual feature.
 
 - **Authorization is a declarative directive.** `@auth(requires: Role!)` gates
@@ -120,7 +120,7 @@ These are the choices that matter; each is documented inline in the schema too.
 
 ```
 src/
-  buildSchema.ts          # composes shared + modules, applies @auth
+  schema.ts               # composes shared + modules, applies @auth
   context.ts              # per-request context (db, currentUser, services)
   env.ts                  # zod-validated, fail-fast environment
   shared/                 # cross-cutting GraphQL concerns

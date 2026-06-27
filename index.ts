@@ -1,7 +1,7 @@
 import { createYoga } from 'graphql-yoga'
-import { schema } from './src/buildSchema'
 import { createContext } from './src/context'
 import { env } from './src/env'
+import { schema } from './src/schema'
 
 const yoga = createYoga({
   schema,

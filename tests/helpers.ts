@@ -1,8 +1,8 @@
 import { graphql } from 'graphql'
-import { schema } from '@/buildSchema'
 import { db } from '@/db/client'
 import { type Role, type UserRow, users } from '@/db/schema'
 import { UserService } from '@/modules/users/service'
+import { schema } from '@/schema'
 
 const userService = new UserService(db)
 
