@@ -113,6 +113,15 @@ describe('me + context auth', () => {
     expect(r.data.me.email).toBe('me@example.com')
   })
 
+  test('serializes DateTime fields as ISO-8601 strings', async () => {
+    const u = await seedUser({ email: 'ts@example.com' })
+    const r = await exec(`{ me { createdAt updatedAt } }`, { as: u })
+    const { createdAt, updatedAt } = r.data.me
+    expect(typeof createdAt).toBe('string')
+    expect(createdAt).toBe(new Date(createdAt).toISOString())
+    expect(typeof updatedAt).toBe('string')
+  })
+
   test('createContext: missing token -> anonymous', async () => {
     const ctx = await createContext({ request: new Request('http://test') })
     expect(ctx.currentUser).toBeNull()
