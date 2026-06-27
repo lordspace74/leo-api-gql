@@ -1,8 +1,18 @@
 import type { CodegenConfig } from '@graphql-codegen/cli'
 
 const config: CodegenConfig = {
-  schema: './src/**/*.graphql',
+  // All module SDL slices, excluding our own generated output (else it would be
+  // re-read as input and clash with the module definitions).
+  schema: ['./src/**/*.graphql', '!./src/generated/**'],
   generates: {
+    // The complete, assembled schema as a single SDL artifact (for diffing and
+    // external tooling). `includeDirectives` keeps @auth usages, which a plain
+    // printSchema would drop. Note: `#` comments from the modules are not
+    // preserved — the module SDLs remain the documented source.
+    './src/generated/schema.graphql': {
+      plugins: ['schema-ast'],
+      config: { includeDirectives: true },
+    },
     './src/generated/graphql.ts': {
       plugins: ['typescript', 'typescript-resolvers'],
       config: {

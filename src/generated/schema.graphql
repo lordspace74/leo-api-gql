@@ -1,0 +1,177 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+directive @auth(requires: Role!) on FIELD_DEFINITION | OBJECT
+
+"""Returned on login/registration; carries the bearer access token."""
+type AuthPayload {
+  accessToken: String!
+  user: User!
+}
+
+"""No user may delete their own account."""
+type CannotDeleteSelfError implements Error {
+  code: String!
+  message: String!
+}
+
+"""
+Optimistic-concurrency failure: the entity changed since you read it. Re-read
+it, reapply your change against `currentVersion`, and retry.
+"""
+type ConflictError implements Error {
+  code: String!
+  currentVersion: Int!
+  message: String!
+}
+
+input CreateUserInput {
+  email: String!
+  name: String!
+  password: String!
+  role: Role
+}
+
+scalar DateTime
+
+"""
+Forbidden is thrown by @auth; only the admin-vs-target rules remain as data.
+"""
+union DeleteUserResult = CannotDeleteSelfError | DeleteUserSuccess | UserNotFoundError
+
+type DeleteUserSuccess {
+  """The user that was deleted (a snapshot; the row no longer exists)."""
+  deletedUser: User!
+}
+
+type EmailAlreadyExistsError implements Error {
+  code: String!
+  email: String!
+  message: String!
+}
+
+interface Error {
+  code: String!
+  message: String!
+}
+
+type InvalidCredentialsError implements Error {
+  code: String!
+  message: String!
+}
+
+union LoginResult = AuthPayload | InvalidCredentialsError
+
+type Mutation {
+  """Delete a user. No user may delete themselves."""
+  deleteUser(id: ID!): DeleteUserResult! @auth(requires: ADMIN)
+  """Authenticate with email + password."""
+  login(email: String!, password: String!): LoginResult!
+  """Register a new user and receive an access token."""
+  register(input: CreateUserInput!): RegisterResult!
+  """Update your own details."""
+  updateMe(input: UpdateMeInput!): UpdateMeResult! @auth(requires: USER)
+  """Update any user's details and role."""
+  updateUser(id: ID!, input: UpdateUserInput!): UpdateUserResult! @auth(requires: ADMIN)
+}
+
+type PageInfo {
+  endCursor: String
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+}
+
+type Query {
+  """The currently authenticated user, or null if the request is anonymous."""
+  me: User
+  """Fetch a single user by id."""
+  user(id: ID!): User @auth(requires: ADMIN)
+  """Paginated list of users (forward cursor pagination)."""
+  users(after: String, first: Int): UserConnection! @auth(requires: ADMIN)
+}
+
+union RegisterResult = AuthPayload | EmailAlreadyExistsError | ValidationError
+
+enum Role {
+  ADMIN
+  USER
+}
+
+"""
+Self-update input. Deliberately omits `role` — a USER cannot change their own
+role; it isn't even expressible in the schema.
+"""
+input UpdateMeInput {
+  email: String
+  """
+  The version you last read; the update fails with ConflictError if it moved on.
+  """
+  expectedVersion: Int!
+  name: String
+  password: String
+}
+
+"""
+Self-update can't be forbidden (you may always edit yourself) or not-found
+(you're authenticated, so you exist).
+"""
+union UpdateMeResult = ConflictError | EmailAlreadyExistsError | User | ValidationError
+
+"""Unlike `UpdateMeInput`, this includes `role`."""
+input UpdateUserInput {
+  email: String
+  """
+  The version you last read; the update fails with ConflictError if it moved on.
+  """
+  expectedVersion: Int!
+  name: String
+  password: String
+  role: Role
+}
+
+"""Forbidden is thrown by @auth, so it isn't a variant here."""
+union UpdateUserResult = ConflictError | EmailAlreadyExistsError | User | UserNotFoundError | ValidationError
+
+"""
+A registered user. `password` is write-only and never exposed in output.
+"""
+type User {
+  createdAt: DateTime!
+  email: String!
+  id: ID!
+  name: String!
+  role: Role!
+  updatedAt: DateTime!
+  """
+  Optimistic-concurrency token; pass back as `expectedVersion` when updating.
+  """
+  version: Int!
+}
+
+type UserConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  """Total number of users, ignoring pagination."""
+  totalCount: Int!
+}
+
+type UserEdge {
+  cursor: String!
+  node: User!
+}
+
+type UserNotFoundError implements Error {
+  code: String!
+  id: ID!
+  message: String!
+}
+
+type ValidationError implements Error {
+  code: String!
+  """The input field that failed validation, e.g. "email"."""
+  field: String!
+  message: String!
+}
