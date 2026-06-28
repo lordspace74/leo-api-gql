@@ -1,0 +1,65 @@
+# Production stack: Postgres + one-shot migrator + app + Caddy reverse proxy.
+# Run with:  docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+# Required vars in .env.production: POSTGRES_PASSWORD, JWT_SECRET.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: leo_api_gql
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d leo_api_gql']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Runs once, applies migrations, then exits. The app waits for it to finish.
+  migrate:
+    build: .
+    image: leo-api-gql:latest
+    command: ['bun', 'scripts/migrate.ts']
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/leo_api_gql
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: .
+    image: leo-api-gql:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/leo_api_gql
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (>=32 chars) in .env.production}
+    expose:
+      - '4000' # internal only; reached via Caddy
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

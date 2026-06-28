@@ -1,0 +1,9 @@
+# No domain yet: serve the API over plain HTTP on the server's IP.
+# The API is reachable at  http://<server-ip>/graphql
+#
+# To enable automatic HTTPS later: point a DNS A record at the server, then
+# replace `:80` below with your domain (e.g. `api.example.com`) and run
+# `docker compose ... up -d`. Caddy provisions a Let's Encrypt cert on its own.
+:80 {
+	reverse_proxy app:4000
+}
