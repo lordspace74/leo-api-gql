@@ -103,6 +103,12 @@ These are the choices that matter; each is documented inline in the schema too.
   data**, not thrown. Clients branch on `__typename` or select
   `... on Error { code message }`. Only authentication/authorization are thrown.
 
+- **Optimistic concurrency.** `User` exposes a `version`, and the update
+  mutations require an `expectedVersion`. The write is conditional
+  (`WHERE id = ? AND version = ?`, incrementing on success); a stale version
+  yields a `ConflictError` (with the `currentVersion`) as data — the GraphQL
+  equivalent of an ETag / `If-Match` `409`, guarding the lost-update problem.
+
 - **`updateMe` vs `updateUser`.** Self-service takes **no `id`** (you can't
   target another user) and its input has **no `role` field** (privilege
   escalation isn't even expressible). The admin path is `@auth(requires: ADMIN)`.
